@@ -79,6 +79,23 @@ fn same_minute_targets_do_not_share_a_directory() {
     assert_eq!(store.open_target(basename(&two)).unwrap().1, second);
 }
 
+#[test]
+fn catalog_lists_only_target_directories_by_newest_timestamp() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("targets");
+    let store = MarkdownStore::new(&root);
+    assert!(store.target_names().unwrap().is_empty());
+
+    fs::create_dir_all(root.join("20261130T1622_Older")).unwrap();
+    fs::create_dir(root.join("20261130T1623_Newer-2")).unwrap();
+    fs::create_dir(root.join("not-a-target")).unwrap();
+    fs::write(root.join("20261130T1624_Not_a_directory"), "").unwrap();
+    assert_eq!(
+        store.target_names().unwrap(),
+        ["20261130T1623_Newer-2", "20261130T1622_Older"]
+    );
+}
+
 fn bullet(text: &str, children: Vec<EntryBullet>) -> EntryBullet {
     EntryBullet {
         text: text.into(),

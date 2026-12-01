@@ -61,6 +61,31 @@ impl MarkdownStore {
         }
     }
 
+    /// List target directory basenames, newest timestamps first. A missing root
+    /// is an empty catalog; individual targets are validated when opened.
+    pub fn target_names(&self) -> io::Result<Vec<String>> {
+        let entries = match fs::read_dir(&self.root) {
+            Ok(entries) => entries,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(err) => return Err(at(&self.root, err)),
+        };
+        let mut names = Vec::new();
+        for entry in entries {
+            let entry = entry.map_err(|err| at(&self.root, err))?;
+            if let Ok(name) = entry.file_name().into_string()
+                && target_slug(&name).is_some()
+                && entry
+                    .file_type()
+                    .map_err(|err| at(&entry.path(), err))?
+                    .is_dir()
+            {
+                names.push(name);
+            }
+        }
+        names.sort_unstable_by(|a, b| b.cmp(a));
+        Ok(names)
+    }
+
     /// Reopen a target by directory basename (not a path). This reads from disk.
     pub fn open_target(&self, name: &str) -> io::Result<(StoredTarget, StudyTarget)> {
         let (created, slug) = target_slug(name).ok_or_else(|| {
