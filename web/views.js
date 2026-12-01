@@ -120,7 +120,7 @@ function next(phase, ui) {
     survey: ["Begin reading", "R", () => ui.mode("reading")],
     reading: ["Start recall", "S", () => ui.change({type: "start"})],
     reciting: ["Finish recall", "F", () => ui.change({type: "finish"})],
-    reviewing: ["New recall session", "S", () => ui.change({type: "start"})],
+    reviewing: ["Finish session", "S", () => ui.change({type: "start"})],
   };
   return shortcut(...options[phase], {class: "primary next", "data-focus": "next"});
 }

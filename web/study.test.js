@@ -143,7 +143,7 @@ test("keyboard workflow, saved Markdown, and mobile review", async () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
     expect(await page.locator(".answer-card").count()).toBe(2);
     if (process.env.EH_STUDY_SCREENSHOT) await page.screenshot({path: process.env.EH_STUDY_SCREENSHOT});
-    await page.keyboard.press("s");
+    await page.getByRole("button", {name: "Finish session", exact: true}).click();
     await mode(page, "Recite");
     await page.getByText("Session 2").waitFor();
     await page.keyboard.press("Escape");

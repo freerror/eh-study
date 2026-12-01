@@ -12,7 +12,7 @@ bun run web
 
 Open the printed address (default: `http://127.0.0.1:4317`) and choose **New target**. The browser app listens only on this computer; it does not use an account or cloud storage. Set `EH_STUDY_WEB_PORT` if the default port is taken.
 
-Click **Survey**, **Read**, **Recite**, or **Review** to change modes. The toolbar shows shortcuts for inline question and bullet editing and starting fresh sessions. In Review, press `1`–`5` to rate your recall. Use `↑` / `↓` or `j` / `k` to select an item, `←` / `→` or `h` / `l` to change modes, `m` then `1`–`4` to jump to a mode, and `Esc` to cancel a draft or return to the library. Review notes autosave as you type. `Tab` moves between browser controls.
+Click **Survey**, **Read**, **Recite**, or **Review** to change modes. The toolbar shows shortcuts for inline question and bullet editing. In Review, press `1`–`5` to rate your recall, then choose **Finish session** to move on to a fresh recall session. Use `↑` / `↓` or `j` / `k` to select an item, `←` / `→` or `h` / `l` to change modes, `m` then `1`–`4` to jump to a mode, and `Esc` to cancel a draft or return to the library. Review notes autosave as you type. `Tab` moves between browser controls.
 
 ## Terminal
 
@@ -26,7 +26,7 @@ cargo run --locked
 2. **Survey.** Press `a` to add a question after the selection, `e` to edit it, or `d` to delete it. Press `r` when you’re ready to read.
 3. **Read.** Press `a` on a question to add its first bullet, or on a bullet to add a sibling. On a bullet, press `n` to add a child, `e` to edit, or `d` to delete it and its children. Press `s` when you’re ready to recall.
 4. **Recite.** Your reading notes are hidden. Use the same bullet shortcuts as in Reading. Press `f` outside the editor to finish.
-5. **Review.** Compare your notes with what you recalled, rate yourself with `1`–`5` (5 means satisfied), and press `n` to jot down anything you missed. Press `Esc` to save the notes, then `s` to start a fresh recall session.
+5. **Review.** Compare your notes with what you recalled, rate yourself with `1`–`5` (5 means satisfied), and press `n` to jot down anything you missed. Press `Esc` to save the notes, then `s` to finish the session and open a fresh one.
 
 While typing, press `Esc` or `Ctrl+S` to save. `Enter` also saves single-line fields, but inserts a newline in review notes. `Ctrl+G` cancels single-line drafts; review notes autosave as you type.
 

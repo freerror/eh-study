@@ -35,7 +35,7 @@ pub(super) fn render(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opt
         "Esc/Ctrl+S: save | Enter: new line | Arrows: cursor | Ctrl+C: quit".into()
     } else {
         format!(
-            "1–5: rate | n: edit notes | s: recite again | {MODE_HELP} | Esc: targets | q: quit | {NAV}"
+            "1–5: rate | n: edit notes | s: finish session | {MODE_HELP} | Esc: targets | q: quit | {NAV}"
         )
     };
     let title = markdown_heading(study.target.title()).0;

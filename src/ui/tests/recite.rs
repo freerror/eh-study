@@ -252,7 +252,7 @@ fn recall_edits_restore_by_question_and_finish_persists_reviewing() {
     }
     restored.key(ch('f'));
     let text = draw_app(&mut restored);
-    assert!(text.contains("Reviewing:") && text.contains("s: recite again"));
+    assert!(text.contains("Reviewing:") && text.contains("s: finish session"));
     restored.shutdown().unwrap();
     let target = store.open_target(name).unwrap().1;
     assert_eq!(target.phase(), Phase::Reviewing);
