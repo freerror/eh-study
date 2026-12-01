@@ -1,0 +1,17 @@
+[package]
+name = "eh-study"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = ["tui"]
+tui = ["dep:crossterm", "dep:ratatui"]
+
+[dependencies]
+crossterm = { version = "0.28", optional = true }
+ratatui = { version = "0.29", default-features = false, features = ["crossterm"], optional = true }
+
+[[bin]]
+name = "eh-study"
+path = "src/main.rs"
+required-features = ["tui"]
