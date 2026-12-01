@@ -1,0 +1,23 @@
+# eh-study
+
+Turn something you’re reading into a set of questions you can answer from memory. eh-study is a keyboard-driven terminal app for studying at your own pace.
+
+## Get started
+
+With a current stable Rust toolchain (including Cargo), run this from the project folder in an interactive terminal:
+
+```sh
+cargo run --locked
+```
+
+1. **Pick a topic.** Press `n`, type a title, and press `Enter`. To resume an existing topic, select it and press `Enter`.
+2. **Survey.** Skim your material and press `a` to add a question, then `Enter` to save it. Try “Why do we have seasons?” Press `r` when you’re ready to read.
+3. **Read.** Select a question and press `a` to add a bullet to its answer. Select a bullet and press `n` to add a nested bullet or `e` to edit it. Press `s` when you’re ready to recall.
+4. **Recite.** Your answer notes are hidden. Select a question and press `Enter` to type what you remember. While typing, `Enter` adds a line and `Esc` returns to navigation without discarding your edits. Press `f` to finish.
+5. **Review.** Compare your notes with what you recalled, rate yourself with `1`–`5` (5 means satisfied), and press `n` to jot down anything you missed. Press `Esc` when done editing notes, then `s` to start a fresh recall session.
+
+Use `↑` / `↓` to move between items and `Page Up` / `Page Down` to scroll. The footer shows the keys for your current screen. Press `q` outside an editor to quit.
+
+## Where your work goes
+
+Progress is autosaved as local Markdown. Reopen the same topic to pick up where you left off. Files live in `~/.local/share/eh-study` by default, or in `$XDG_DATA_HOME/eh-study` if set to an absolute path. On Windows, look in `%LOCALAPPDATA%\eh-study`.
