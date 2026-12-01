@@ -1,14 +1,14 @@
 use eh_study::{EntryBullet, Question, Rating, ReciteAnswer};
 use ratatui::{
     Frame,
-    style::{Color, Modifier, Style},
+    style::{Color, Modifier},
     text::Line,
 };
 
 use super::{
     Row,
-    chrome::{chrome, draw_top},
-    draw_single, item_lines,
+    chrome::{HEADING, MUTED, chrome, draw_top},
+    draw_single, item_lines, study_header,
 };
 use crate::ui::{
     outline::{Item, Location, bullets, recall_items},
@@ -43,10 +43,16 @@ pub(super) fn render(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opt
         review.selected + 1,
         questions.len()
     );
-    let mut area = chrome::<()>(frame, &header, help, status, None);
+    let mut area = chrome::<()>(
+        frame,
+        study_header(&header, study.target.phase()),
+        help,
+        status,
+        None,
+    );
     let rating = rating_lines(answer.review.rating, area.width);
     let fixed = area.height.saturating_sub(1);
-    let row = review_row(question, answer, review, area.width);
+    let row = review_row(question, answer, review, area);
     if rating.len() <= usize::from(fixed) {
         draw_top(frame, &mut area, rating, fixed);
         draw_single(frame, area, &mut review.view, row);
@@ -75,14 +81,18 @@ fn rating_lines(rating: Option<Rating>, width: u16) -> Vec<Line<'static>> {
         .join("─");
     let label = current.map_or_else(|| "unrated".to_owned(), |value| format!("{value}/5"));
     lines(&format!("Rating: {label} {track} (5 = satisfied)"), width)
+        .into_iter()
+        .map(|line| line.style(Modifier::BOLD))
+        .collect()
 }
 
 fn review_row(
     question: &Question,
     answer: &ReciteAnswer,
     review: &ReviewScreen,
-    width: u16,
+    area: ratatui::layout::Rect,
 ) -> Row {
+    let width = area.width;
     let location = Location {
         question: question.id,
         path: Vec::new(),
@@ -95,29 +105,25 @@ fn review_row(
         },
         width,
     );
-    let entry_style = Style::new().add_modifier(Modifier::DIM);
-    body.extend(
-        lines("Entry answer:", width)
-            .into_iter()
-            .map(|line| line.style(entry_style)),
-    );
+    let spacious = area.height >= 14;
+    section(&mut body, "Entry answer:", width, spacious);
     let mut entry = Vec::new();
     bullets(&mut entry, &question.entry, location.clone());
     if entry.is_empty() {
         body.extend(
             lines("(none)", width)
                 .into_iter()
-                .map(|line| line.style(entry_style)),
+                .map(|line| line.style(MUTED)),
         );
     }
     for item in &entry {
         body.extend(item_lines(item, width).into_iter().map(|line| {
             // Use the terminal's foreground rather than a fixed gray against an unknown background.
-            let style = entry_style.add_modifier(line.style.add_modifier);
+            let style = MUTED.add_modifier(line.style.add_modifier);
             line.style(style)
         }));
     }
-    body.extend(lines("Recited answer:", width));
+    section(&mut body, "Recited answer:", width, spacious);
     let mut recall = Vec::new();
     recall_items(&mut recall, answer, location);
     let recall_text = recall
@@ -131,8 +137,12 @@ fn review_row(
         body.extend(recall.iter().flat_map(|item| item_lines(item, width)));
     }
     body.extend(advisory_lines(&question.entry, &recall_text, width));
-    body.push(Line::raw(""));
-    body.extend(lines("Notes — mistakes or points to revisit:", width));
+    section(
+        &mut body,
+        "Notes — mistakes or points to revisit:",
+        width,
+        true,
+    );
     let (notes, caret) = match &review.notes {
         Some(editor) => input_lines(&editor.text, Some(editor.cursor()), width),
         None => (lines(nonblank(&answer.review.notes), width), None),
@@ -143,6 +153,17 @@ fn review_row(
         lines: body,
         cursor,
     }
+}
+
+fn section(body: &mut Vec<Line<'static>>, label: &str, width: u16, separate: bool) {
+    if separate {
+        body.push(Line::default());
+    }
+    body.extend(
+        lines(label, width)
+            .into_iter()
+            .map(|line| line.style(HEADING)),
+    );
 }
 
 fn nonblank(text: &str) -> &str {

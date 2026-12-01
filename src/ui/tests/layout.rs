@@ -16,23 +16,22 @@ fn picker_border_and_padding_enclose_content_and_editor_cursor() {
     assert_eq!(buffer[(0, 2)].symbol(), "│");
     assert_eq!(buffer[(1, 2)].symbol(), " ");
     assert_eq!(buffer[(2, 1)].symbol(), " ");
-    assert_eq!(buffer[(2, 2)].symbol(), "e");
-    assert!(
-        screen(&terminal)
-            .lines()
-            .nth(14)
-            .unwrap()
-            .starts_with("│ n: new")
-    );
-    assert_eq!(buffer[(2, 16)].symbol(), " ");
+    assert_eq!(buffer[(4, 2)].symbol(), " ");
+    assert_eq!(buffer[(5, 2)].symbol(), "e");
+    let text = screen(&terminal);
+    assert!(text.contains("Study library  ·  0 targets"));
+    let footer = row_with(&text, "n: new");
+    assert!(buffer[(5, footer)].modifier.contains(Modifier::BOLD));
+    assert_eq!(buffer[(5, footer - 1)].symbol(), "─");
+    assert_eq!(buffer[(5, 16)].symbol(), " ");
 
     assert!(app.key(ch('n')));
     type_app(&mut app, "界a");
     terminal.draw(|frame| app.render(frame)).unwrap();
-    assert_eq!(terminal.backend().buffer()[(2, 3)].symbol(), "界");
+    assert_eq!(terminal.backend().buffer()[(5, 3)].symbol(), "界");
     assert_eq!(
         terminal.backend_mut().get_cursor_position().unwrap(),
-        Position::new(5, 3)
+        Position::new(8, 3)
     );
 }
 
@@ -48,13 +47,10 @@ fn recall_bullet_cursor_tracks_the_framed_content() {
 
     let mut terminal = Terminal::new(TestBackend::new(48, 18)).unwrap();
     let text = draw_study(&mut terminal, &mut study);
-    let row = text
-        .lines()
-        .position(|line| line.starts_with("│   - 界"))
-        .unwrap();
+    let row = row_with(&text, "│      - 界");
     assert_eq!(
         terminal.backend_mut().get_cursor_position().unwrap(),
-        Position::new(8, row as u16)
+        Position::new(11, row)
     );
 }
 
@@ -70,4 +66,32 @@ fn compact_picker_keeps_title_and_shortcuts_without_a_border() {
     assert!(text.contains("No targets listed"));
     assert!(text.contains("n: new") && text.contains("q: quit"));
     assert!(!text.contains('╭'));
+    assert!(!text.contains("Study library"));
+}
+
+#[test]
+fn study_strip_marks_the_current_mode_and_yields_space_on_narrow_screens() {
+    let mut study = StudyScreen::new(StudyTarget::new("Topic").unwrap());
+    submit_study(&mut study, 'a', "Prompt");
+    let mut wide = Terminal::new(TestBackend::new(80, 22)).unwrap();
+    let text = draw_study(&mut wide, &mut study);
+    assert!(text.contains("[Survey]  ›  Read  ›  Recite  ›  Review"));
+    let marker = row_with(&text, "▸ Q1 Prompt");
+    assert_eq!(wide.backend().buffer()[(3, marker)].symbol(), "▸");
+
+    study.key(ch('r'));
+    let text = draw_study(&mut wide, &mut study);
+    assert!(text.contains("Survey  ›  [Read]  ›  Recite  ›  Review"));
+
+    let mut narrow = Terminal::new(TestBackend::new(32, 16)).unwrap();
+    let text = draw_study(&mut narrow, &mut study);
+    assert!(!text.contains("[Read]") && !text.contains('▸'));
+    assert!(text.lines().any(|line| line.starts_with("│ Q1 Prompt")));
+    assert!(text.contains("a: add bullet") && text.contains("q: quit"));
+}
+
+fn row_with(text: &str, needle: &str) -> u16 {
+    text.lines()
+        .position(|line| line.contains(needle))
+        .unwrap_or_else(|| panic!("{needle:?} missing from {text}")) as u16
 }

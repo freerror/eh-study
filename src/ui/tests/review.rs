@@ -46,9 +46,13 @@ fn review_shows_one_question_with_dimmed_entry_above_recall_and_one_advisory() {
         .lines()
         .position(|line| line.contains("Advisory similarity: Low (20%)"))
         .unwrap() as u16;
-    assert!(buffer[(6, entry_row)].modifier.contains(Modifier::DIM));
-    assert!(!buffer[(2, recall_row)].modifier.contains(Modifier::DIM));
-    assert_eq!(buffer[(2, advisory_row)].fg, Color::Yellow);
+    assert!(buffer[(9, entry_row)].modifier.contains(Modifier::DIM));
+    assert!(!buffer[(9, recall_row)].modifier.contains(Modifier::DIM));
+    assert_eq!(buffer[(5, advisory_row)].fg, Color::Yellow);
+    for label in ["Entry answer:", "Recited answer:", "Notes —"] {
+        let row = text.lines().position(|line| line.contains(label)).unwrap() as u16;
+        assert!(buffer[(5, row)].modifier.contains(Modifier::BOLD));
+    }
     assert!(
         study.target.sessions()[0]
             .answer(first)
@@ -175,7 +179,10 @@ fn full_keyboard_workflow_reopens_two_separate_reviews() {
     let text = screen(&terminal);
     assert!(text.contains("Session 2") && text.contains("Rating: unrated"));
     assert!(text.contains("Advisory similarity: High (100%)") && !text.contains("quiz tomorrow"));
-    assert!(text.lines().any(|line| line.starts_with("│     - charge")));
+    assert!(
+        text.lines()
+            .any(|line| line.starts_with("│        - charge"))
+    );
     app.key(ch('2'));
     app.key(ch('n'));
     type_app(&mut app, "Review examples");
@@ -194,7 +201,8 @@ fn full_keyboard_workflow_reopens_two_separate_reviews() {
     assert!(
         text.contains("Reviewing:")
             && text.contains("Rating: 2/5")
-            && text.contains("Review examples")
+            && text.contains("Review examples"),
+        "{text}"
     );
     app.shutdown().unwrap();
 }

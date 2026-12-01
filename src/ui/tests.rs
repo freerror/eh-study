@@ -122,9 +122,14 @@ fn keyboard_adds_and_edits_bullets_without_losing_children_or_siblings() {
     assert!(text.contains("  - First answer updated"));
     assert!(text.contains("    - Child detail"));
     assert!(text.find("Sibling answer").unwrap() < text.find("Second question").unwrap());
+    let row = text
+        .lines()
+        .position(|line| line.contains("First answer updated"))
+        .unwrap() as u16;
     let buffer = terminal.backend().buffer();
+    assert_eq!(buffer[(3, row)].symbol(), "▸");
     assert!(
-        buffer[(6, 3)]
+        buffer[(9, row)]
             .modifier
             .contains(Modifier::BOLD | Modifier::REVERSED)
     );

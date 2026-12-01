@@ -6,14 +6,14 @@ use ratatui::{
     Frame,
     layout::{Position, Rect},
     style::{Modifier, Style},
-    text::Line,
+    text::{Line, Span},
     widgets::Paragraph,
 };
 use unicode_width::UnicodeWidthStr;
 
 use eh_study::Phase;
 
-use self::chrome::{HEADING, chrome};
+use self::chrome::{HEADING, Header, MUTED, chrome};
 
 use super::{
     draft::Draft,
@@ -41,7 +41,22 @@ pub(super) fn picker(frame: &mut Frame<'_>, picker: PickerView<'_>) {
             "eh-study · Targets",
         )
     };
-    let area = chrome(frame, header, &help, picker.status, picker.draft);
+    let count = picker.names.len();
+    let detail = picker.draft.is_none().then(|| {
+        let noun = if count == 1 { "target" } else { "targets" };
+        Line::styled(format!("Study library  ·  {count} {noun}"), MUTED)
+    });
+    let area = chrome(
+        frame,
+        Header {
+            title: header,
+            detail,
+            body_rows: 6,
+        },
+        &help,
+        picker.status,
+        picker.draft,
+    );
     let rows = picker.names.iter().map(|name| lines(name, area.width));
     if picker.names.is_empty() {
         frame.render_widget(
@@ -77,23 +92,51 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
     if phase == Phase::Reciting {
         header.push_str(&format!(" · Session {}", study.target.sessions().len()));
     }
-    let area = chrome::<()>(frame, &header, &help, status, None);
+    let area = chrome::<()>(frame, study_header(&header, phase), &help, status, None);
     entry::render(frame, area, study);
+}
+
+fn study_header(title: &str, phase: Phase) -> Header<'_> {
+    let mut spans = Vec::new();
+    for (index, (mode, label)) in MODES
+        .into_iter()
+        .zip(["Survey", "Read", "Recite", "Review"])
+        .enumerate()
+    {
+        if index > 0 {
+            spans.push(Span::styled("  ›  ", MUTED));
+        }
+        spans.push(if mode == phase {
+            Span::styled(format!("[{label}]"), HEADING)
+        } else {
+            Span::styled(label, MUTED)
+        });
+    }
+    Header {
+        title,
+        detail: Some(Line::from(spans)),
+        body_rows: if phase == Phase::Reviewing { 11 } else { 6 },
+    }
 }
 
 fn modes(frame: &mut Frame<'_>, study: &StudyScreen, status: Option<&str>) {
     let help = "1–4: switch | Esc/Tab: cancel";
-    let area = chrome::<()>(frame, "Study modes", help, status, None);
+    let area = chrome::<()>(
+        frame,
+        study_header("Study modes", study.target.phase()),
+        help,
+        status,
+        None,
+    );
     let rows: Vec<_> = MODES
         .iter()
         .enumerate()
         .flat_map(|(index, mode)| {
-            let current = if *mode == study.target.phase() {
-                " (current)"
-            } else {
-                ""
-            };
+            let active = *mode == study.target.phase();
+            let current = if active { " (current)" } else { "" };
             lines(&format!("{}: {mode:?}{current}", index + 1), area.width)
+                .into_iter()
+                .map(move |line| if active { line.style(HEADING) } else { line })
         })
         .collect();
     frame.render_widget(Paragraph::new(rows), area);
@@ -146,6 +189,13 @@ fn draw_rows(
             line
         })
         .collect();
+    if area.x >= 5 && selected.end > visible.start && selected.start < visible.end {
+        let offset = selected.start.saturating_sub(visible.start) as u16;
+        frame.render_widget(
+            Paragraph::new(Line::styled("▸", HEADING)),
+            Rect::new(area.x - 2, area.y + offset, 1, 1),
+        );
+    }
     draw_window(frame, area, rows, cursor, visible);
 }
 

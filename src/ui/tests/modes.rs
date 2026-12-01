@@ -23,7 +23,7 @@ fn question_editor_inserts_in_place_and_previews_renumbering() {
     assert!(rows[row - 1].contains("Q1 First"));
     assert!(rows[row + 1].contains("Q3 Last"));
     let caret = terminal.backend_mut().get_cursor_position().unwrap();
-    assert_eq!((caret.x, caret.y), (14, row as u16));
+    assert_eq!((caret.x, caret.y), (17, row as u16));
     assert_eq!(study.target.questions().len(), 2);
 
     assert!(study.key(key(KeyCode::Enter)));
