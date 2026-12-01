@@ -117,12 +117,15 @@ kbd { background: #242424; color: #d4d4d4; padding: .05rem .32rem; border: 1px s
 .prompt { margin-bottom: .65rem; }
 .prompt button { font-size: clamp(1.25rem, 3vw, 1.65rem); font-weight: 650; }
 .bullets { padding-inline-start: clamp(.5rem, 1.8vw, 1.3rem); margin-block: .32rem; list-style: none; }
-.bullets > li { position: relative; min-width: 0; padding-left: .72rem; margin-block: .24rem; }
-.bullets > li::before { position: absolute; top: .92rem; left: 0; content: ""; width: .32rem; height: .32rem; border-radius: 50%; background: var(--mode); }
+.bullets > li { display: grid; grid-template-columns: .72rem minmax(0, 1fr); min-width: 0; margin-block: .24rem; }
+.bullets > li::before { grid-area: 1 / 1; align-self: center; content: ""; width: .32rem; height: .32rem; border-radius: 50%; background: var(--mode); }
+.bullets > li > * { grid-column: 2; }
+.bullets > li:has(> .inline-editor)::before { align-self: start; margin-top: .92rem; }
+.answer-card .bullets > li { padding-top: .3rem; }
 .bullets .bullets { border-left: 1px solid var(--border); }
 .bullets .bullets .bullets .bullets { padding-inline-start: .38rem; }
 .answer-editor > .bullets:empty { display: none; }
-.bullet-text { display: block; padding-top: .3rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bullet-text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 .text-line { display: block; min-height: 1lh; }
 .text-line[data-heading] { font-weight: 660; }
 .bullet-text .text-line:is([data-heading="1"], [data-heading="2"]) { font-size: 1.12em; }
