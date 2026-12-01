@@ -1,5 +1,5 @@
 use crossterm::event::{KeyCode, KeyEvent};
-use eh_study::{EntryBullet, Phase, StudyTarget};
+use eh_study::{EntryBullet, Phase, QuestionId, StudyTarget};
 
 use super::{
     draft::{Draft, DraftEvent},
@@ -10,6 +10,7 @@ pub(super) struct StudyScreen {
     pub target: StudyTarget,
     pub view: Viewport,
     pub draft: Option<Draft<Edit>>,
+    pub recall: Option<Draft<QuestionId>>,
     pub notice: Option<String>,
 }
 
@@ -36,13 +37,21 @@ impl StudyScreen {
             target,
             view: Viewport::default(),
             draft: None,
+            recall: None,
             notice: None,
         }
+    }
+
+    pub fn is_editing(&self) -> bool {
+        self.draft.is_some() || self.recall.is_some()
     }
 
     /// Handle one key without terminal or filesystem I/O. True means the study
     /// changed and the caller should schedule a snapshot.
     pub fn key(&mut self, key: KeyEvent) -> bool {
+        if self.target.phase() == Phase::Reciting {
+            return self.recite_key(key);
+        }
         if let Some(draft) = &mut self.draft {
             return match draft.key(key) {
                 DraftEvent::Continue => false,
@@ -60,6 +69,15 @@ impl StudyScreen {
             KeyCode::Down => self.view.step(1, items(&self.target).len()),
             KeyCode::PageUp => self.view.page(-1),
             KeyCode::PageDown => self.view.page(1),
+            KeyCode::Char('s')
+                if matches!(self.target.phase(), Phase::Reading | Phase::Reviewing) =>
+            {
+                self.notice = self.target.start_recite().err().map(|err| err.to_string());
+                if self.notice.is_none() {
+                    self.view = Viewport::default();
+                    return true;
+                }
+            }
             KeyCode::Char('r') if self.target.phase() == Phase::Survey => {
                 self.notice = self.target.begin_reading().err().map(|err| err.to_string());
                 return self.notice.is_none();
@@ -69,6 +87,49 @@ impl StudyScreen {
             }
             KeyCode::Char(c @ ('a' | 'n' | 'e')) if self.target.phase() == Phase::Reading => {
                 self.start_entry_edit(c);
+            }
+            _ => {}
+        }
+        false
+    }
+
+    fn recite_key(&mut self, key: KeyEvent) -> bool {
+        if let Some(editor) = &mut self.recall {
+            if key.code == KeyCode::Esc {
+                self.recall = None;
+                return false;
+            }
+            if !editor.multiline_key(key) {
+                return false;
+            }
+            self.notice = self
+                .target
+                .set_recall(editor.action, editor.text.as_str())
+                .err()
+                .map(|err| err.to_string());
+            return self.notice.is_none();
+        }
+
+        let questions = self.target.questions();
+        match key.code {
+            KeyCode::Up => self.view.step(-1, questions.len()),
+            KeyCode::Down => self.view.step(1, questions.len()),
+            KeyCode::PageUp => self.view.page(-1),
+            KeyCode::PageDown => self.view.page(1),
+            KeyCode::Enter => {
+                if let Some(question) = questions.get(self.view.selected)
+                    && let Some(answer) = self
+                        .target
+                        .sessions()
+                        .last()
+                        .and_then(|s| s.answer(question.id))
+                {
+                    self.recall = Some(Draft::new(question.id, &answer.recall));
+                }
+            }
+            KeyCode::Char('f') => {
+                self.notice = self.target.end_recite().err().map(|err| err.to_string());
+                return self.notice.is_none();
             }
             _ => {}
         }

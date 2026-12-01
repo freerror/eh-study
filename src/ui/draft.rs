@@ -27,17 +27,80 @@ impl<A> Draft<A> {
         match key.code {
             KeyCode::Enter => return DraftEvent::Submit,
             KeyCode::Esc => return DraftEvent::Cancel,
+            _ => {
+                self.edit(key);
+            }
+        }
+        DraftEvent::Continue
+    }
+
+    pub fn cursor(&self) -> usize {
+        self.cursor
+    }
+
+    /// Edit in place; return true only when the answer text changes.
+    pub fn multiline_key(&mut self, key: KeyEvent) -> bool {
+        let (start, end) = self.line_bounds();
+        match key.code {
+            KeyCode::Enter => {
+                self.insert('\n');
+                return true;
+            }
+            KeyCode::Home => self.cursor = start,
+            KeyCode::End => self.cursor = end,
+            KeyCode::Up if start > 0 => {
+                let previous = self.text[..start - 1].rfind('\n').map_or(0, |i| i + 1);
+                self.move_to_line(previous, start - 1, start);
+            }
+            KeyCode::Down if end < self.text.len() => {
+                let next = end + 1;
+                let next_end = self.text[next..]
+                    .find('\n')
+                    .map_or(self.text.len(), |i| next + i);
+                self.move_to_line(next, next_end, start);
+            }
+            _ => return self.edit(key),
+        }
+        false
+    }
+
+    fn line_bounds(&self) -> (usize, usize) {
+        let (before, after) = self.text.split_at(self.cursor);
+        let start = before.rfind('\n').map_or(0, |i| i + 1);
+        let end = after
+            .find('\n')
+            .map_or(self.text.len(), |i| self.cursor + i);
+        (start, end)
+    }
+
+    fn move_to_line(&mut self, start: usize, end: usize, current_start: usize) {
+        let mut columns = self.text[current_start..self.cursor].width();
+        self.cursor = start;
+        for grapheme in self.text[start..end].graphemes(true) {
+            let size = grapheme.width();
+            if size > columns {
+                break;
+            }
+            columns -= size;
+            self.cursor += grapheme.len();
+        }
+    }
+
+    fn edit(&mut self, key: KeyEvent) -> bool {
+        match key.code {
             KeyCode::Left => self.cursor = self.previous(),
             KeyCode::Right => self.cursor = self.next(),
             KeyCode::Home => self.cursor = 0,
             KeyCode::End => self.cursor = self.text.len(),
-            KeyCode::Backspace => {
+            KeyCode::Backspace if self.cursor > 0 => {
                 let start = self.previous();
                 self.text.drain(start..self.cursor);
                 self.cursor = start;
+                return true;
             }
-            KeyCode::Delete => {
+            KeyCode::Delete if self.cursor < self.text.len() => {
                 self.text.drain(self.cursor..self.next());
+                return true;
             }
             KeyCode::Char(c)
                 if !c.is_control()
@@ -45,12 +108,17 @@ impl<A> Draft<A> {
                         .modifiers
                         .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
             {
-                self.text.insert(self.cursor, c);
-                self.cursor += c.len_utf8();
+                self.insert(c);
+                return true;
             }
             _ => {}
         }
-        DraftEvent::Continue
+        false
+    }
+
+    fn insert(&mut self, c: char) {
+        self.text.insert(self.cursor, c);
+        self.cursor += c.len_utf8();
     }
 
     fn previous(&self) -> usize {

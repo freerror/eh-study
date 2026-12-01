@@ -13,7 +13,9 @@ use std::{
 };
 
 use crate::{Phase, StudyTarget};
-use markdown::{decode_entry, decode_session, encode_entry, encode_session, invalid};
+use markdown::{
+    decode_entry, decode_session, encode_entry, encode_session, invalid, session_phase,
+};
 use naming::{Minute, allocate, default_root, matches_file, slug, target_slug};
 
 pub use autosave::Autosave;
@@ -205,7 +207,9 @@ impl StoredTarget {
     fn save_entry(&mut self, target: &StudyTarget, now: impl FnOnce() -> Minute) -> io::Result<()> {
         let text = encode_entry(target);
         if let Some(path) = &self.entry {
-            return replace_if_changed(path, &text);
+            return replace_if_changed(path, &text, |existing| {
+                decode_entry(existing).is_ok_and(|entry| encode_entry(&entry) == text)
+            });
         }
         let now = now();
         let path = self
@@ -226,7 +230,16 @@ impl StoredTarget {
         // Only the last stored session can have changed. Seal it before publishing
         // any new sessions, so each successful file write leaves reopenable state.
         if let Some(index) = self.sessions.len().checked_sub(1) {
-            replace_if_changed(&self.sessions[index], &encode_session(target, index))?;
+            let text = encode_session(target, index);
+            replace_if_changed(&self.sessions[index], &text, |existing| {
+                decode_session(existing, target.questions()).is_ok_and(
+                    |(number, phase, session)| {
+                        number == index + 1
+                            && phase == session_phase(target, index)
+                            && session == target.sessions()[index]
+                    },
+                )
+            })?;
         }
         let dir = self.directory.as_ref().unwrap();
         for index in self.sessions.len()..target.sessions.len() {
@@ -246,9 +259,14 @@ impl TargetStorage for StoredTarget {
     }
 }
 
-fn replace_if_changed(path: &Path, text: &str) -> io::Result<()> {
+fn replace_if_changed(
+    path: &Path,
+    text: &str,
+    equivalent: impl FnOnce(&str) -> bool,
+) -> io::Result<()> {
     let existing = fs::read(path).map_err(|err| at(path, err))?;
-    if existing == text.as_bytes() {
+    // Preserve formatting from reopened Markdown if the study data is unchanged.
+    if existing == text.as_bytes() || std::str::from_utf8(&existing).is_ok_and(equivalent) {
         return Ok(());
     }
     write_markdown(path, text, true).map_err(|err| at(path, err))

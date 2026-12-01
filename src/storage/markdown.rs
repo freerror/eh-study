@@ -83,13 +83,17 @@ fn finish_bullets(stack: &mut Vec<EntryBullet>, roots: &mut Vec<EntryBullet>, de
     }
 }
 
-pub(super) fn encode_session(target: &StudyTarget, index: usize) -> String {
-    let phase = if index + 1 == target.sessions.len() && target.phase == Phase::Reciting {
-        "Reciting"
+pub(super) fn session_phase(target: &StudyTarget, index: usize) -> Phase {
+    if index + 1 == target.sessions.len() && target.phase == Phase::Reciting {
+        Phase::Reciting
     } else {
-        "Reviewing"
-    };
-    let mut out = format!("# Recite session {}\n\nStudy phase: {phase}\n", index + 1);
+        Phase::Reviewing
+    }
+}
+
+pub(super) fn encode_session(target: &StudyTarget, index: usize) -> String {
+    let phase = session_phase(target, index);
+    let mut out = format!("# Recite session {}\n\nStudy phase: {phase:?}\n", index + 1);
     for question in &target.questions {
         let answer = target.sessions[index].answer(question.id).unwrap();
         writeln!(out, "\n{}\n\nRecall:\n", question_heading(question)).unwrap();

@@ -74,7 +74,12 @@ impl Viewport {
     }
 
     /// `starts` includes a sentinel at the end of the last logical item.
-    pub fn visible(&mut self, starts: &[usize], height: usize) -> Range<usize> {
+    pub fn visible(
+        &mut self,
+        starts: &[usize],
+        height: usize,
+        cursor_row: Option<usize>,
+    ) -> Range<usize> {
         if starts.len() < 2 || height == 0 {
             return 0..0;
         }
@@ -84,7 +89,11 @@ impl Viewport {
         let total = *starts.last().unwrap();
         let limit = total.saturating_sub(height);
         self.top = self.top.min(limit);
-        if self.page != 0 {
+        if let Some(row) = cursor_row {
+            // Follow the insertion point rather than the question heading
+            // when a multiline answer is taller than the viewport.
+            self.top = self.top.clamp((row + 1).saturating_sub(height), row);
+        } else if self.page != 0 {
             let step = height.saturating_sub(1).max(1);
             self.top = if self.page > 0 {
                 (self.top + step).min(limit)

@@ -11,9 +11,9 @@ use eh_study::Phase;
 
 use super::{
     draft::Draft,
-    outline::{Item, Viewport, items},
+    outline::{Item, Location, Viewport, items},
     study::StudyScreen,
-    text::{lines, markdown_heading, wrap},
+    text::{input_lines, lines, markdown_heading, wrap},
 };
 
 const EDIT_HELP: &str = "Enter: commit | Esc: cancel | ←/→: cursor";
@@ -46,7 +46,7 @@ pub(super) fn picker(frame: &mut Frame<'_>, picker: PickerView<'_>) {
             area,
         );
     } else {
-        draw_rows(frame, area, picker.viewport, rows);
+        draw_rows(frame, area, picker.viewport, rows.map(Row::from));
     }
 }
 
@@ -54,8 +54,8 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
     let phase = study.target.phase();
     let actions = match phase {
         Phase::Survey => "a: add question | r: begin reading",
-        Phase::Reading => "a: add bullet | n: add child | e: edit bullet",
-        _ => "Read-only: this phase is not supported here",
+        Phase::Reading => "s: start reciting | a: add bullet | n: add child | e: edit bullet",
+        Phase::Reciting | Phase::Reviewing => return recall_view(frame, study, status),
     };
     let (header, help) = if let Some(draft) = &study.draft {
         (draft.action.label().to_owned(), EDIT_HELP.to_owned())
@@ -75,8 +75,67 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
         );
     } else {
         let rows = items.iter().map(|item| item_lines(item, area.width));
-        draw_rows(frame, area, &mut study.view, rows);
+        draw_rows(frame, area, &mut study.view, rows.map(Row::from));
     }
+}
+
+fn recall_view(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Option<&str>) {
+    let phase = study.target.phase();
+    let help = match (phase, study.recall.is_some()) {
+        (_, true) => "Esc: done editing | Enter: new line | ←/→: cursor | ↑/↓: line | Ctrl+C: quit",
+        (Phase::Reciting, false) => {
+            "f: finish reciting | Enter: edit recall | ↑/↓: question | PgUp/PgDn: scroll | q: quit"
+        }
+        _ => "s: recite again | ↑/↓: question | PgUp/PgDn: scroll | q: quit",
+    };
+    let title = markdown_heading(study.target.title()).0;
+    let header = format!(
+        "{phase:?}: {title} · Session {}",
+        study.target.sessions().len()
+    );
+    let area = chrome::<()>(frame, &header, help, status, None);
+    let rows = study
+        .target
+        .questions()
+        .iter()
+        .enumerate()
+        .map(|(index, question)| {
+            // Deliberately render only the prompt and this session's recall, never
+            // the entry outline or any earlier session's answers.
+            let item = Item {
+                location: Location {
+                    question: question.id,
+                    path: vec![],
+                },
+                number: index + 1,
+                text: &question.prompt,
+            };
+            let answer = study
+                .target
+                .sessions()
+                .last()
+                .and_then(|s| s.answer(question.id));
+            let editor = study
+                .recall
+                .as_ref()
+                .filter(|editor| editor.action == question.id);
+            let text = editor
+                .map(|editor| editor.text.as_str())
+                .or_else(|| answer.map(|answer| answer.recall.as_str()))
+                .unwrap_or_default();
+            recall_row(&item, text, area.width, editor.map(Draft::cursor))
+        });
+    draw_rows(frame, area, &mut study.view, rows);
+}
+
+fn recall_row(item: &Item<'_>, recall: &str, width: u16, cursor: Option<usize>) -> Row {
+    let mut lines = item_lines(item, width);
+    lines.push(Line::raw("Recall:"));
+    let (answer, caret) = input_lines(recall, cursor, width);
+    let cursor = caret.map(|(row, col)| (lines.len() + row, col));
+    lines.extend(answer);
+    lines.push(Line::raw(""));
+    Row { lines, cursor }
 }
 
 fn chrome<A>(
@@ -148,19 +207,37 @@ fn draw_top<'a>(
 
 const HEADING: Style = Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD);
 
+struct Row {
+    lines: Vec<Line<'static>>,
+    cursor: Option<(usize, u16)>,
+}
+
+impl From<Vec<Line<'static>>> for Row {
+    fn from(lines: Vec<Line<'static>>) -> Self {
+        Self {
+            lines,
+            cursor: None,
+        }
+    }
+}
+
 fn draw_rows(
     frame: &mut Frame<'_>,
     area: Rect,
     view: &mut Viewport,
-    rows: impl Iterator<Item = Vec<Line<'static>>>,
+    rows: impl Iterator<Item = Row>,
 ) {
     let mut starts = vec![0];
     let mut lines = Vec::new();
+    let mut cursor = None;
     for row in rows {
-        lines.extend(row);
+        if let Some((offset, column)) = row.cursor {
+            cursor = Some((lines.len() + offset, column));
+        }
+        lines.extend(row.lines);
         starts.push(lines.len());
     }
-    let visible = view.visible(&starts, area.height as usize);
+    let visible = view.visible(&starts, area.height as usize, cursor.map(|(row, _)| row));
     if visible.is_empty() {
         return;
     }
@@ -178,6 +255,15 @@ fn draw_rows(
         })
         .collect();
     frame.render_widget(Paragraph::new(rows), area);
+    if let Some((row, col)) = cursor
+        && visible.contains(&row)
+        && col < area.width
+    {
+        frame.set_cursor_position(Position::new(
+            area.x + col,
+            area.y + (row - visible.start) as u16,
+        ));
+    }
 }
 
 fn item_lines(item: &Item<'_>, width: u16) -> Vec<Line<'static>> {

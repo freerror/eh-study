@@ -67,7 +67,7 @@ impl App {
     pub fn key(&mut self, key: KeyEvent) -> bool {
         let editing = self.active.as_ref().map_or_else(
             || self.picker.draft.is_some(),
-            |active| active.study.draft.is_some(),
+            |active| active.study.is_editing(),
         );
         if ((key.code == KeyCode::Char('c')) && key.modifiers.contains(KeyModifiers::CONTROL))
             || (!editing && matches!(key.code, KeyCode::Char('q') | KeyCode::Esc))
