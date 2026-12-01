@@ -25,7 +25,7 @@ fn review_shows_one_question_with_dimmed_entry_above_recall_and_one_advisory() {
     let mut study = StudyScreen::new(target);
     assert!(!study.key(key(KeyCode::Down)));
     assert!(study.key(ch('f')));
-    let mut terminal = Terminal::new(TestBackend::new(100, 16)).unwrap();
+    let mut terminal = Terminal::new(TestBackend::new(100, 20)).unwrap();
     let text = draw_study(&mut terminal, &mut study);
     assert!(text.contains("Question 1/2") && !text.contains("Other prompt"));
     assert!(text.contains("Rating: unrated"));
@@ -46,9 +46,9 @@ fn review_shows_one_question_with_dimmed_entry_above_recall_and_one_advisory() {
         .lines()
         .position(|line| line.contains("Advisory similarity: Low (20%)"))
         .unwrap() as u16;
-    assert!(buffer[(4, entry_row)].modifier.contains(Modifier::DIM));
-    assert!(!buffer[(0, recall_row)].modifier.contains(Modifier::DIM));
-    assert_eq!(buffer[(0, advisory_row)].fg, Color::Yellow);
+    assert!(buffer[(6, entry_row)].modifier.contains(Modifier::DIM));
+    assert!(!buffer[(2, recall_row)].modifier.contains(Modifier::DIM));
+    assert_eq!(buffer[(2, advisory_row)].fg, Color::Yellow);
     assert!(
         study.target.sessions()[0]
             .answer(first)

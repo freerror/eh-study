@@ -5,7 +5,11 @@ use ratatui::{
     text::Line,
 };
 
-use super::{Row, chrome, draw_single, draw_top, item_lines};
+use super::{
+    Row,
+    chrome::{chrome, draw_top},
+    draw_single, item_lines,
+};
 use crate::ui::{
     outline::{Item, Location, bullets},
     review::{ReviewScreen, similarity},

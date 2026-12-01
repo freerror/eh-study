@@ -7,6 +7,7 @@ use unicode_width::UnicodeWidthStr;
 
 use super::*;
 
+mod layout;
 mod menu;
 mod recite;
 mod review;
@@ -120,7 +121,7 @@ fn keyboard_adds_and_edits_bullets_without_losing_children_or_siblings() {
     assert!(text.find("Sibling answer").unwrap() < text.find("Second question").unwrap());
     let buffer = terminal.backend().buffer();
     assert!(
-        buffer[(4, 2)]
+        buffer[(6, 3)]
             .modifier
             .contains(Modifier::BOLD | Modifier::REVERSED)
     );
