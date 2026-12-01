@@ -22,8 +22,9 @@ use super::{
     text::{lines, markdown_heading, wrap},
 };
 
-const EDIT_HELP: &str = "Enter: commit | Esc: cancel | ←/→: cursor";
-const NAV: &str = "↑/↓: select | PgUp/PgDn: scroll | q: quit";
+const EDIT_HELP: &str = "Enter: commit | Esc/Ctrl+S: save | Ctrl+G: cancel | ←/→: cursor";
+const NAV: &str = "↑/↓ j/k: select | PgUp/PgDn: scroll";
+const MODE_HELP: &str = "←/→ h/l: modes";
 
 pub(super) struct PickerView<'a> {
     pub names: &'a [String],
@@ -37,7 +38,7 @@ pub(super) fn picker(frame: &mut Frame<'_>, picker: PickerView<'_>) {
         (EDIT_HELP.to_owned(), "New target title")
     } else {
         (
-            format!("n: new | Enter: open | r: refresh | {NAV}"),
+            format!("n: new | Enter: open | r: refresh | {NAV} | q: quit"),
             "eh-study · Targets",
         )
     };
@@ -77,16 +78,20 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
     }
     let phase = study.target.phase();
     let actions = match phase {
-        Phase::Survey => "a: add question | e: edit question | r: begin reading",
-        Phase::Reading => "s: start reciting | a: add bullet | n: add child | e: edit bullet",
-        Phase::Reciting => "f: finish reciting | a: add bullet | n: add child | e: edit bullet",
+        Phase::Survey => "a: add question | e: edit question | d: delete | r: begin reading",
+        Phase::Reading => {
+            "s: start reciting | a: add bullet | n: child | d: delete | e: edit bullet"
+        }
+        Phase::Reciting => {
+            "f: finish reciting | a: add bullet | n: child | d: delete | e: edit bullet"
+        }
         Phase::Reviewing => return review::render(frame, study, status),
     };
     let title = markdown_heading(study.target.title()).0;
     let help = if study.draft.is_some() {
         EDIT_HELP.to_owned()
     } else {
-        format!("{actions} | Esc: targets | ↑/↓: select | PgUp/PgDn: scroll | Tab: modes | q: quit")
+        format!("{actions} | {MODE_HELP} | Esc: targets | q: quit | {NAV}")
     };
     let mut header = format!("{phase:?}: {title}");
     if phase == Phase::Reciting {

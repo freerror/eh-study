@@ -22,10 +22,10 @@ fn esc_flushes_and_refreshes_the_menu_for_switching_targets() {
     app.key(ch('r'));
     submit(&mut app, 'a', "Electric charge");
 
-    // Cancel an unsubmitted edit instead of leaving the target.
+    // Cancel an unsubmitted edit instead of saving it.
     app.key(ch('a'));
     type_app(&mut app, "Discard this");
-    assert!(app.key(key(KeyCode::Esc)));
+    assert!(app.key(ctrl('g')));
     assert!(app.active.as_ref().unwrap().returning.is_none());
 
     back(&mut app);
@@ -64,7 +64,7 @@ fn esc_closes_recall_and_notes_editors_before_it_can_leave() {
     app.key(ch('s'));
     submit(&mut app, 'a', "Charge");
     assert!(app.key(ch('e')));
-    type_app(&mut app, "discarded");
+    type_app(&mut app, " flows");
     assert!(app.key(key(KeyCode::Esc)));
     assert!(app.active.as_ref().unwrap().returning.is_none());
     back(&mut app);
@@ -86,7 +86,7 @@ fn esc_closes_recall_and_notes_editors_before_it_can_leave() {
     let answer = target.sessions()[0]
         .answer(target.questions()[0].id)
         .unwrap();
-    assert_eq!(answer.recall_bullets()[0].text, "Charge");
+    assert_eq!(answer.recall_bullets()[0].text, "Charge flows");
     assert_eq!(answer.review.notes, "Revise units");
     assert_eq!(answer.review.rating.unwrap().value(), 3);
     app.shutdown().unwrap();

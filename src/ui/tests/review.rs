@@ -62,11 +62,9 @@ fn review_shows_one_question_with_dimmed_entry_above_recall_and_one_advisory() {
             .is_none()
     );
 
-    assert!(study.key(key(KeyCode::Right)));
-    assert!(!study.key(key(KeyCode::Left)));
     assert!(study.key(ch('5')));
-    assert!(!study.key(key(KeyCode::Right)));
-    assert!(study.key(key(KeyCode::Left)));
+    assert!(!study.key(ch('5')));
+    assert!(study.key(ch('4')));
     let text = draw_study(&mut terminal, &mut study);
     assert!(text.contains("Rating: 4/5 1─2─3─[4]─5"));
     assert!(text.contains("Advisory similarity: Low (20%)"));
@@ -169,7 +167,7 @@ fn full_keyboard_workflow_reopens_two_separate_reviews() {
 
     // Start again immediately after adjusting the first rating, potentially in
     // the same debounced save; the second session must not swallow the edit.
-    app.key(key(KeyCode::Right));
+    app.key(ch('5'));
     app.key(ch('s'));
     text_field(&mut app, 'a', "Electric");
     text_field(&mut app, 'n', "charge");

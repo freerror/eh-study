@@ -13,6 +13,7 @@ mod modes;
 mod prompts;
 mod recite;
 mod review;
+mod shortcuts;
 
 fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
@@ -20,6 +21,10 @@ fn key(code: KeyCode) -> KeyEvent {
 
 fn ch(c: char) -> KeyEvent {
     key(KeyCode::Char(c))
+}
+
+fn ctrl(c: char) -> KeyEvent {
+    KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL)
 }
 
 fn type_study(study: &mut StudyScreen, text: &str) {
@@ -77,7 +82,7 @@ fn survey_requires_explicit_transition_and_keeps_the_question_outline() {
     assert!(!study.key(key(KeyCode::Enter)));
     assert!(draw_study(&mut terminal, &mut study).contains("question prompt must not be blank"));
     type_study(&mut study, "cancel me");
-    assert!(!study.key(key(KeyCode::Esc)));
+    assert!(!study.key(ctrl('g')));
     assert!(study.target.questions().is_empty());
     submit_study(&mut study, 'a', "## Why do circuits need a return path?");
     assert_eq!(study.target.phase(), Phase::Survey);
@@ -163,7 +168,7 @@ fn narrow_outline_pages_through_long_nested_items_and_keeps_controls_visible() {
 
     let first_page = draw_study(&mut terminal, &mut study);
     assert!(first_page.contains("Q1 Question with a"));
-    assert!(first_page.contains("very long title"));
+    assert!(first_page.contains("very long title"), "{first_page}");
     assert!(first_page.contains("e: edit bullet"));
     assert!(first_page.contains("PgUp/PgDn: scroll"));
     let mut pages = first_page;

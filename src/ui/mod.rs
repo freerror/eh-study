@@ -26,6 +26,17 @@ use self::{
     view::PickerView,
 };
 
+fn navigation(mut key: KeyEvent) -> KeyEvent {
+    key.code = match key.code {
+        KeyCode::Char('h') => KeyCode::Left,
+        KeyCode::Char('j') => KeyCode::Down,
+        KeyCode::Char('k') => KeyCode::Up,
+        KeyCode::Char('l') => KeyCode::Right,
+        code => code,
+    };
+    key
+}
+
 const SAVE_DELAY: Duration = Duration::from_millis(400);
 
 pub(crate) struct App {
@@ -114,7 +125,7 @@ impl App {
         if self.picker.job.is_some() {
             return;
         }
-        match key.code {
+        match navigation(key).code {
             KeyCode::Char('r') => self.refresh(),
             KeyCode::Char('n') => {
                 self.picker.status = None;

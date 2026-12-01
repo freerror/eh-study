@@ -36,7 +36,7 @@ fn survey_edits_existing_prompt_in_place() {
 }
 
 #[test]
-fn survey_rejects_blank_prompt_and_esc_discards_the_edit() {
+fn survey_rejects_blank_prompt_and_ctrl_g_discards_the_edit() {
     let mut study = StudyScreen::new(StudyTarget::new("Topic").unwrap());
     submit_study(&mut study, 'a', "Original");
     let original = study.target.clone();
@@ -52,7 +52,7 @@ fn survey_rejects_blank_prompt_and_esc_discards_the_edit() {
     assert_eq!(study.target, original);
 
     type_study(&mut study, "Never saved");
-    assert!(!study.key(key(KeyCode::Esc)));
+    assert!(!study.key(ctrl('g')));
     assert!(study.draft.is_none());
     assert!(study.notice.is_none());
     assert_eq!(study.target, original);

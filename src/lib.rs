@@ -3,7 +3,7 @@
 mod session;
 pub mod storage;
 
-use std::{error::Error, fmt};
+use std::{collections::BTreeSet, error::Error, fmt};
 
 pub use session::{InvalidRating, Rating, ReciteAnswer, ReciteSession, Review};
 
@@ -70,6 +70,7 @@ pub struct StudyTarget {
     title: String,
     phase: Phase,
     questions: Vec<Question>,
+    deleted_questions: BTreeSet<QuestionId>,
     sessions: Vec<ReciteSession>,
 }
 
@@ -83,6 +84,7 @@ impl StudyTarget {
             title,
             phase: Phase::Survey,
             questions: Vec::new(),
+            deleted_questions: BTreeSet::new(),
             sessions: Vec::new(),
         })
     }
@@ -126,7 +128,12 @@ impl StudyTarget {
         if phase != Phase::Survey && self.questions.is_empty() {
             return Err(StudyError::NoQuestions);
         }
-        if matches!(phase, Phase::Reciting | Phase::Reviewing) && self.sessions.is_empty() {
+        if matches!(phase, Phase::Reciting | Phase::Reviewing)
+            && self
+                .sessions
+                .last()
+                .is_none_or(|session| session.answers().is_empty())
+        {
             self.add_recite_session();
         }
         self.phase = phase;
@@ -159,7 +166,7 @@ impl StudyTarget {
         if prompt.trim().is_empty() {
             return Err(StudyError::EmptyQuestion);
         }
-        let id = QuestionId(self.questions.len());
+        let id = QuestionId(self.questions.len() + self.deleted_questions.len());
         self.questions.insert(
             index,
             Question {
@@ -169,6 +176,23 @@ impl StudyTarget {
             },
         );
         Ok(id)
+    }
+
+    /// Remove a question, its entry, and its answers from active study and review.
+    /// Keep the retired ID so old session files remain readable without ID reuse.
+    pub fn delete_question(&mut self, id: QuestionId) -> Result<(), StudyError> {
+        self.require_phase(&[Phase::Survey])?;
+        let index = self
+            .questions
+            .iter()
+            .position(|question| question.id == id)
+            .ok_or(StudyError::UnknownQuestion(id))?;
+        self.questions.remove(index);
+        self.deleted_questions.insert(id);
+        for session in &mut self.sessions {
+            session.remove_answer(id);
+        }
+        Ok(())
     }
 
     /// Change the wording in Survey without replacing the question or its answers.

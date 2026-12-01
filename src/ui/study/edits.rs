@@ -118,34 +118,63 @@ impl Edit {
         if text.trim().is_empty() {
             return Err("Answer bullet must not be blank.".into());
         }
-        let reciting = target.phase() == Phase::Reciting;
-        let mut outline = if reciting {
-            recall_outline(target, location.question)?
-        } else {
-            target
-                .question(location.question)
-                .ok_or("Question no longer exists.")?
-                .entry
-                .clone()
-        };
-        let (index, parent) = location.path.split_last().ok_or("Select a bullet first.")?;
-        let siblings = children_at(&mut outline, parent).ok_or("Bullet no longer exists.")?;
-        if self.is_insert() {
-            siblings.insert(*index, leaf(text));
-        } else {
-            siblings
-                .get_mut(*index)
-                .ok_or("Bullet no longer exists.")?
-                .text = text.into();
-        }
-        if reciting {
-            target.set_recall_outline(location.question, outline)
-        } else {
-            target.set_entry(location.question, outline)
-        }
-        .map_err(|e| e.to_string())?;
+        update_bullet(target, location, |siblings, index| {
+            if self.is_insert() {
+                if index > siblings.len() {
+                    return Err("Bullet no longer exists.");
+                }
+                siblings.insert(index, leaf(text));
+            } else {
+                siblings
+                    .get_mut(index)
+                    .ok_or("Bullet no longer exists.")?
+                    .text = text.into();
+            }
+            Ok(())
+        })?;
         Ok(location.clone())
     }
+}
+
+pub(super) fn delete(target: &mut StudyTarget, location: &Location) -> Result<(), String> {
+    if target.phase() == Phase::Survey {
+        return target
+            .delete_question(location.question)
+            .map_err(|e| e.to_string());
+    }
+    update_bullet(target, location, |siblings, index| {
+        if index >= siblings.len() {
+            return Err("Bullet no longer exists.");
+        }
+        siblings.remove(index);
+        Ok(())
+    })
+}
+
+fn update_bullet(
+    target: &mut StudyTarget,
+    location: &Location,
+    update: impl FnOnce(&mut Vec<EntryBullet>, usize) -> Result<(), &'static str>,
+) -> Result<(), String> {
+    let (index, parent) = location.path.split_last().ok_or("Select a bullet first.")?;
+    let reciting = target.phase() == Phase::Reciting;
+    let mut outline = if reciting {
+        recall_outline(target, location.question)?
+    } else {
+        target
+            .question(location.question)
+            .ok_or("Question no longer exists.")?
+            .entry
+            .clone()
+    };
+    let siblings = children_at(&mut outline, parent).ok_or("Bullet no longer exists.")?;
+    update(siblings, *index)?;
+    if reciting {
+        target.set_recall_outline(location.question, outline)
+    } else {
+        target.set_entry(location.question, outline)
+    }
+    .map_err(|e| e.to_string())
 }
 
 fn recall_outline(target: &StudyTarget, id: QuestionId) -> Result<Vec<EntryBullet>, String> {

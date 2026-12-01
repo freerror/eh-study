@@ -67,12 +67,47 @@ fn session_load_still_rejects_unknown_duplicate_and_out_of_order_question_ids() 
                 "## Question 2: Same prompt",
                 &format!("## Question {second}: Second"),
             );
-        let err = decode_session(&changed, target.questions()).unwrap_err();
+        let err = decode_session(&changed, &target).unwrap_err();
         assert!(
             err.to_string()
                 .contains("unexpected or out-of-order recite question")
         );
     }
+}
+
+#[test]
+fn deleting_one_question_keeps_surviving_answers_from_all_sessions() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = MarkdownStore::new(temp.path());
+    let mut target = reviewed_target();
+    let removed = target.questions()[0].id;
+    let kept = target.questions()[1].id;
+    let old_answer = target.sessions()[0].answer(kept).unwrap().clone();
+    target.start_recite().unwrap();
+    target.set_recall(kept, "Second recall").unwrap();
+    target.end_recite().unwrap();
+    let mut stored = store.new_target(&target);
+    stored.save(&target).unwrap();
+    let legacy = fs::read_to_string(&stored.sessions[0])
+        .unwrap()
+        .replace("Questions: 2\n", "");
+    fs::write(&stored.sessions[0], &legacy).unwrap();
+    let latest = fs::read(&stored.sessions[1]).unwrap();
+
+    target.switch_mode(Phase::Survey).unwrap();
+    target.delete_question(removed).unwrap();
+    target.switch_mode(Phase::Reviewing).unwrap();
+    stored.save(&target).unwrap();
+    let (_, reopened) = store.open_target(basename(&stored)).unwrap();
+    assert_eq!(reopened, target);
+    assert_eq!(session_ids(&reopened), [kept]);
+    assert_eq!(reopened.sessions()[0].answer(kept), Some(&old_answer));
+    assert_eq!(
+        reopened.sessions()[1].answer(kept).unwrap().recall,
+        "Second recall"
+    );
+    assert_eq!(fs::read_to_string(&stored.sessions[0]).unwrap(), legacy);
+    assert_eq!(fs::read(&stored.sessions[1]).unwrap(), latest);
 }
 
 fn reviewed_target() -> StudyTarget {

@@ -11,14 +11,16 @@ cargo run --locked
 ```
 
 1. **Pick a topic.** Press `n`, type a title, and press `Enter`. To resume an existing topic, select it and press `Enter`.
-2. **Survey.** Skim your material and press `a` to add a question directly after the selection, or `e` to edit the selected prompt. Press `Enter` to save or `Esc` to cancel. Press `r` when you’re ready to read.
-3. **Read.** Press `a` on a question to add its first bullet, or on a bullet to add a sibling after it. Press `n` on a bullet to add its first child, or `e` to edit it. Type in place and press `Enter` to save or `Esc` to cancel. Press `s` when you’re ready to recall.
-4. **Recite.** Your reading notes are hidden. Use the same bullet shortcuts as in Reading: `a` to add, `n` to add a child, and `e` to edit. Press `Enter` to save, `Esc` to cancel, or `f` outside the editor to finish.
-5. **Review.** Compare your notes with what you recalled, rate yourself with `1`–`5` (5 means satisfied), and press `n` to jot down anything you missed. Press `Esc` when done editing notes, then `s` to start a fresh recall session.
+2. **Survey.** Press `a` to add a question after the selection, `e` to edit it, or `d` to delete it. Press `r` when you’re ready to read.
+3. **Read.** Press `a` on a question to add its first bullet, or on a bullet to add a sibling. On a bullet, press `n` to add a child, `e` to edit, or `d` to delete it and its children. Press `s` when you’re ready to recall.
+4. **Recite.** Your reading notes are hidden. Use the same bullet shortcuts as in Reading. Press `f` outside the editor to finish.
+5. **Review.** Compare your notes with what you recalled, rate yourself with `1`–`5` (5 means satisfied), and press `n` to jot down anything you missed. Press `Esc` to save the notes, then `s` to start a fresh recall session.
 
-Outside an editor, press `Tab` and choose `1`–`4` to switch modes in any order. Reciting and Reviewing resume the latest recall session (or create one if needed). Return to Survey to add or edit questions, or to Reading to add bullets. New questions join the next fresh session, not an existing one. Press `s` in Reading or Reviewing to start that fresh session.
+While typing, press `Esc` or `Ctrl+S` to save. `Enter` also saves single-line fields, but inserts a newline in review notes. `Ctrl+G` cancels single-line drafts; review notes autosave as you type.
 
-Use `↑` / `↓` to move between items and `Page Up` / `Page Down` to scroll. The footer shows the keys for your current screen. Outside an editor, press `Esc` in a study target to save and return to the target menu, or press `q` to quit.
+Outside an editor, use `←` / `→` (or `h` / `l`) to move between modes, or press `Tab` and choose `1`–`4`. Reciting and Reviewing resume the latest session (or create one if needed). New questions join the next fresh session. Deleted questions no longer appear in study or review, though older session files can still contain their answers.
+
+Use `↑` / `↓` (or `k` / `j`) to move between items and `Page Up` / `Page Down` to scroll. Outside an editor, press `Esc` in a study target to save and return to the target menu, or `q` to quit.
 
 ## Where your work goes
 

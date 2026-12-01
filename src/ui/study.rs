@@ -7,6 +7,7 @@ pub(super) use self::edits::Edit;
 
 use super::{
     draft::{Draft, DraftEvent},
+    navigation,
     outline::{Viewport, items},
     review::ReviewScreen,
 };
@@ -54,30 +55,41 @@ impl StudyScreen {
             self.notice = None;
             return false;
         }
+        if !self.is_editing() {
+            let key = navigation(key);
+            if matches!(key.code, KeyCode::Left | KeyCode::Right) {
+                return self.step_mode(key.code);
+            }
+            return self.navigate(key);
+        }
+        if self.target.phase() == Phase::Reviewing {
+            return self.review.key(key, &mut self.target, &mut self.notice);
+        }
+        match self.draft.as_mut().unwrap().key(key) {
+            DraftEvent::Continue => false,
+            DraftEvent::Cancel => {
+                self.draft = None;
+                self.notice = None;
+                false
+            }
+            DraftEvent::Submit => self.submit(),
+        }
+    }
+
+    fn navigate(&mut self, key: KeyEvent) -> bool {
         let phase = self.target.phase();
         if phase == Phase::Reviewing {
-            if self.review.notes.is_none() && key.code == KeyCode::Char('s') {
+            if key.code == KeyCode::Char('s') {
                 return self.start_recite();
             }
             return self.review.key(key, &mut self.target, &mut self.notice);
         }
-        if let Some(draft) = &mut self.draft {
-            return match draft.key(key) {
-                DraftEvent::Continue => false,
-                DraftEvent::Cancel => {
-                    self.draft = None;
-                    self.notice = None;
-                    false
-                }
-                DraftEvent::Submit => self.submit(),
-            };
-        }
-
         match key.code {
             KeyCode::Up => self.view.step(-1, items(&self.target).len()),
             KeyCode::Down => self.view.step(1, items(&self.target).len()),
             KeyCode::PageUp => self.view.page(-1),
             KeyCode::PageDown => self.view.page(1),
+            KeyCode::Char('d') => return self.delete_selected(),
             KeyCode::Char('f') if phase == Phase::Reciting => return self.finish_recite(),
             KeyCode::Char('s') if phase == Phase::Reading => {
                 return self.start_recite();
@@ -111,6 +123,24 @@ impl StudyScreen {
             KeyCode::Char(c @ '1'..='4') => MODES[c as usize - '1' as usize],
             _ => return false,
         };
+        self.change_mode(phase)
+    }
+
+    fn step_mode(&mut self, code: KeyCode) -> bool {
+        let index = MODES
+            .iter()
+            .position(|phase| *phase == self.target.phase())
+            .unwrap();
+        let next = if code == KeyCode::Left {
+            index.checked_sub(1)
+        } else {
+            Some(index + 1)
+        };
+        next.and_then(|index| MODES.get(index))
+            .is_some_and(|&phase| self.change_mode(phase))
+    }
+
+    fn change_mode(&mut self, phase: Phase) -> bool {
         let previous = self.target.phase();
         self.notice = self
             .target
@@ -156,6 +186,23 @@ impl StudyScreen {
     fn finish_recite(&mut self) -> bool {
         self.notice = self.target.end_recite().err().map(|err| err.to_string());
         self.notice.is_none()
+    }
+
+    fn delete_selected(&mut self) -> bool {
+        let row = self.view.selected;
+        let Some(location) = items(&self.target)
+            .get(row)
+            .map(|item| item.location.clone())
+        else {
+            return false;
+        };
+        self.notice = edits::delete(&mut self.target, &location).err();
+        if self.notice.is_some() {
+            return false;
+        }
+        self.view
+            .select(row.min(items(&self.target).len().saturating_sub(1)));
+        true
     }
 
     fn start_question_edit(&mut self) {

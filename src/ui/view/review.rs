@@ -6,7 +6,7 @@ use ratatui::{
 };
 
 use super::{
-    Row,
+    MODE_HELP, NAV, Row,
     chrome::{HEADING, MUTED, chrome, draw_top},
     draw_single, item_lines, study_header,
 };
@@ -32,9 +32,11 @@ pub(super) fn render(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opt
         return;
     };
     let help = if review.notes.is_some() {
-        "Esc: done editing | Enter: new line | Arrows: cursor | Ctrl+C: quit"
+        "Esc/Ctrl+S: save | Enter: new line | Arrows: cursor | Ctrl+C: quit".into()
     } else {
-        "↑/↓: question | ←/→ or 1–5: rate | n: edit notes | Tab: modes | Esc: targets | PgUp/PgDn: scroll | s: recite again | q: quit"
+        format!(
+            "1–5: rate | n: edit notes | s: recite again | {MODE_HELP} | Esc: targets | q: quit | {NAV}"
+        )
     };
     let title = markdown_heading(study.target.title()).0;
     let header = format!(
@@ -46,7 +48,7 @@ pub(super) fn render(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opt
     let mut area = chrome::<()>(
         frame,
         study_header(&header, study.target.phase()),
-        help,
+        &help,
         status,
         None,
     );

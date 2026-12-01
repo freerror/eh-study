@@ -86,6 +86,10 @@ impl ReciteSession {
         self.answers.get(&id)
     }
 
+    pub(crate) fn remove_answer(&mut self, id: QuestionId) {
+        self.answers.remove(&id);
+    }
+
     pub(crate) fn answer_mut(&mut self, id: QuestionId) -> Option<&mut ReciteAnswer> {
         self.answers.get_mut(&id)
     }

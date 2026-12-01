@@ -143,8 +143,7 @@ fn load_sessions(
     let use_session_mode = target.phase == Phase::Reading && !paused;
     let mut decoded = Vec::new();
     for path in paths {
-        let (number, phase, session) =
-            read_markdown(&path, |text| decode_session(text, target.questions()))?;
+        let (number, phase, session) = read_markdown(&path, |text| decode_session(text, target))?;
         decoded.push((number, phase, session, path));
     }
     decoded.sort_unstable_by_key(|item| item.0);
@@ -165,10 +164,10 @@ fn load_sessions(
                 invalid("session omits a question covered by its predecessor"),
             ));
         }
-        target.sessions.push(session);
-        if use_session_mode {
+        if use_session_mode && !session.answers().is_empty() {
             target.phase = phase;
         }
+        target.sessions.push(session);
         files.push(path);
     }
     Ok(files)
@@ -250,13 +249,11 @@ impl StoredTarget {
         if let Some(index) = self.sessions.len().checked_sub(1) {
             let text = encode_session(target, index);
             replace_if_changed(&self.sessions[index], &text, |existing| {
-                decode_session(existing, target.questions()).is_ok_and(
-                    |(number, phase, session)| {
-                        number == index + 1
-                            && phase == session_phase(target, index)
-                            && session == target.sessions()[index]
-                    },
-                )
+                decode_session(existing, target).is_ok_and(|(number, phase, session)| {
+                    number == index + 1
+                        && phase == session_phase(target, index)
+                        && session == target.sessions()[index]
+                })
             })?;
         }
         let dir = self.directory.as_ref().unwrap();

@@ -1,7 +1,7 @@
 //! A small, line-oriented Markdown format. Escape backslashes and line breaks
 //! in headings and bullets; legacy recall and review notes use multiline blockquotes.
 
-use std::{fmt::Write, io, iter::Peekable, str::Lines};
+use std::{collections::BTreeSet, fmt::Write, io, iter::Peekable, str::Lines};
 
 use crate::{
     EntryBullet, Phase, Question, QuestionId, Rating, ReciteAnswer, ReciteSession, Review,
@@ -19,6 +19,9 @@ pub(super) fn encode_entry(target: &StudyTarget, paused: bool) -> String {
     let mut out = format!("# {}\n\nStudy phase: {phase}\n", escape(&target.title));
     if paused {
         writeln!(out, "\n{PAUSED_READING}").unwrap();
+    }
+    for id in &target.deleted_questions {
+        writeln!(out, "\nDeleted question ID: {}", id.0 + 1).unwrap();
     }
     for (index, question) in target.questions.iter().enumerate() {
         writeln!(out, "\n## {}\n", escape(&question.prompt)).unwrap();
@@ -50,13 +53,26 @@ pub(super) fn decode_entry(text: &str) -> io::Result<(StudyTarget, bool)> {
     if paused {
         lines.expect(PAUSED_READING)?;
     }
+    while let Some(id) = lines.optional_field("Deleted question ID: ") {
+        if !target.deleted_questions.insert(decode_question_id(id)?) {
+            return Err(invalid("duplicate deleted question ID"));
+        }
+    }
     while lines.peek().is_some() {
         let question = decode_question(&mut lines, target.questions.len())?;
         target.questions.push(question);
     }
-    let mut ids: Vec<_> = target.questions.iter().map(|q| q.id.0).collect();
+    let mut ids: Vec<_> = target
+        .questions
+        .iter()
+        .map(|q| q.id.0)
+        .chain(target.deleted_questions.iter().map(|id| id.0))
+        .collect();
     ids.sort_unstable();
-    if !ids.into_iter().eq(0..target.questions.len()) {
+    if !ids
+        .into_iter()
+        .eq(0..target.questions.len() + target.deleted_questions.len())
+    {
         return Err(invalid("invalid or duplicate question IDs"));
     }
     if reading {
@@ -168,7 +184,7 @@ pub(super) fn encode_session(target: &StudyTarget, index: usize) -> String {
 
 pub(super) fn decode_session(
     text: &str,
-    questions: &[Question],
+    target: &StudyTarget,
 ) -> io::Result<(usize, Phase, ReciteSession)> {
     let mut lines = Document::new(text);
     let number = lines
@@ -186,8 +202,18 @@ pub(super) fn decode_session(
         .map(str::parse::<usize>)
         .transpose()
         .map_err(invalid)?;
+    let session = decode_session_answers(&mut lines, target, count)?;
+    Ok((number, phase, session))
+}
+
+fn decode_session_answers(
+    lines: &mut Document<'_>,
+    target: &StudyTarget,
+    count: Option<usize>,
+) -> io::Result<ReciteSession> {
     let mut answers = Vec::new();
-    let mut remaining = questions.iter();
+    let mut retired = BTreeSet::new();
+    let mut remaining = target.questions.iter();
     while lines.peek().is_some() {
         let (number, prompt) = lines
             .field("## Question ")?
@@ -196,15 +222,25 @@ pub(super) fn decode_session(
         let id = decode_question_id(number)?;
         // The heading's wording may predate a Survey edit; only the ID links the answer.
         decode_prompt(prompt)?;
-        if !remaining.any(|question| question.id == id) {
+        let answer = decode_answer(lines)?;
+        if target.deleted_questions.contains(&id) {
+            // A deletion hides historical answers without rewriting session files.
+            if !retired.insert(id) {
+                return Err(invalid("duplicate deleted question in recite session"));
+            }
+        } else if remaining.any(|question| question.id == id) {
+            answers.push((id, answer));
+        } else {
             return Err(invalid("unexpected or out-of-order recite question"));
         }
-        answers.push((id, decode_answer(&mut lines)?));
     }
-    if answers.is_empty() || count.is_some_and(|count| count != answers.len()) {
+    let actual = answers.len() + retired.len();
+    if count.is_some_and(|count| count != actual)
+        || (actual == 0 && (count.is_none() || target.deleted_questions.is_empty()))
+    {
         return Err(invalid("invalid recite question count"));
     }
-    Ok((number, phase, ReciteSession::from_answers(answers)))
+    Ok(ReciteSession::from_answers(answers))
 }
 
 fn decode_answer(lines: &mut Document<'_>) -> io::Result<ReciteAnswer> {

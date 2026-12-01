@@ -52,7 +52,7 @@ fn bullet_editors_preview_the_exact_sibling_and_child_positions() {
     type_study(&mut study, "Middle");
     let text = draw_study(&mut terminal, &mut study);
     assert_between(&text, "    - Child", "  - Middle", "  - Next");
-    assert!(!study.key(key(KeyCode::Esc)));
+    assert!(!study.key(ctrl('g')));
     assert!(!draw_study(&mut terminal, &mut study).contains("Middle"));
 
     study.key(key(KeyCode::Up)); // Selected question inserts its first bullet.

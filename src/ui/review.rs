@@ -3,7 +3,10 @@ use std::collections::BTreeSet;
 use crossterm::event::{KeyCode, KeyEvent};
 use eh_study::{EntryBullet, Rating, StudyTarget};
 
-use super::{draft::Draft, outline::Viewport};
+use super::{
+    draft::{Draft, save_key},
+    outline::Viewport,
+};
 
 #[derive(Default)]
 pub(super) struct ReviewScreen {
@@ -34,9 +37,9 @@ impl ReviewScreen {
         let saved = &answer.review;
         let mut review;
         if let Some(notes) = &mut self.notes {
-            if key.code == KeyCode::Esc {
+            if save_key(key) {
                 self.notes = None;
-                return false;
+                return true;
             }
             if !notes.multiline_key(key) {
                 return false;
@@ -45,7 +48,7 @@ impl ReviewScreen {
                 rating: saved.rating,
                 notes: notes.text.clone(),
             };
-        } else if let Some(rating) = adjusted_rating(key.code, saved.rating) {
+        } else if let Some(rating) = selected_rating(key.code) {
             if saved.rating == Some(rating) {
                 return false;
             }
@@ -81,15 +84,11 @@ impl ReviewScreen {
     }
 }
 
-fn adjusted_rating(code: KeyCode, current: Option<Rating>) -> Option<Rating> {
-    let current = current.map(|rating| i32::from(rating.value()));
-    let value = match code {
-        KeyCode::Left => current.map_or(1, |value| value - 1),
-        KeyCode::Right => current.map_or(1, |value| value + 1),
-        KeyCode::Char(c @ '1'..='5') => i32::from(c as u8 - b'0'),
-        _ => return None,
-    };
-    Rating::try_from(value.clamp(1, 5)).ok()
+fn selected_rating(code: KeyCode) -> Option<Rating> {
+    match code {
+        KeyCode::Char(c @ '1'..='5') => Rating::try_from(i32::from(c as u8 - b'0')).ok(),
+        _ => None,
+    }
 }
 
 /// Jaccard overlap of distinct lowercase words, including nested entry bullets.

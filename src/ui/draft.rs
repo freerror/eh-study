@@ -2,6 +2,14 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
+pub(super) fn save_key(key: KeyEvent) -> bool {
+    key.code == KeyCode::Esc || control_key(key, 's')
+}
+
+fn control_key(key: KeyEvent, letter: char) -> bool {
+    key.code == KeyCode::Char(letter) && key.modifiers == KeyModifiers::CONTROL
+}
+
 pub(super) enum DraftEvent {
     Continue,
     Submit,
@@ -24,13 +32,13 @@ impl<A> Draft<A> {
     }
 
     pub fn key(&mut self, key: KeyEvent) -> DraftEvent {
-        match key.code {
-            KeyCode::Enter => return DraftEvent::Submit,
-            KeyCode::Esc => return DraftEvent::Cancel,
-            _ => {
-                self.edit(key);
-            }
+        if key.code == KeyCode::Enter || save_key(key) {
+            return DraftEvent::Submit;
         }
+        if control_key(key, 'g') {
+            return DraftEvent::Cancel;
+        }
+        self.edit(key);
         DraftEvent::Continue
     }
 
