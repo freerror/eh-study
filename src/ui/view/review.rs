@@ -30,7 +30,7 @@ pub(super) fn render(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opt
     let help = if review.notes.is_some() {
         "Esc: done editing | Enter: new line | Arrows: cursor | Ctrl+C: quit"
     } else {
-        "↑/↓: question | ←/→ or 1–5: rate | n: edit notes | PgUp/PgDn: scroll | s: recite again | q: quit"
+        "↑/↓: question | ←/→ or 1–5: rate | n: edit notes | Esc: targets | PgUp/PgDn: scroll | s: recite again | q: quit"
     };
     let title = markdown_heading(study.target.title()).0;
     let header = format!(

@@ -16,7 +16,7 @@ cargo run --locked
 4. **Recite.** Your answer notes are hidden. Select a question and press `Enter` to type what you remember. While typing, `Enter` adds a line and `Esc` returns to navigation without discarding your edits. Press `f` to finish.
 5. **Review.** Compare your notes with what you recalled, rate yourself with `1`–`5` (5 means satisfied), and press `n` to jot down anything you missed. Press `Esc` when done editing notes, then `s` to start a fresh recall session.
 
-Use `↑` / `↓` to move between items and `Page Up` / `Page Down` to scroll. The footer shows the keys for your current screen. Press `q` outside an editor to quit.
+Use `↑` / `↓` to move between items and `Page Up` / `Page Down` to scroll. The footer shows the keys for your current screen. Outside an editor, press `Esc` in a study target to save and return to the target menu, or press `q` to quit.
 
 ## Where your work goes
 

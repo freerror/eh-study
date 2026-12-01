@@ -11,6 +11,7 @@ use super::TargetStorage;
 
 enum Command {
     Edit(StudyTarget, Instant),
+    Finish(Sender<io::Result<()>>),
     Stop,
 }
 
@@ -48,6 +49,17 @@ impl<S: TargetStorage + Send + 'static> Autosave<S> {
     /// scheduling another snapshot or shutting down allows a retry.
     pub fn try_result(&self) -> Option<io::Result<()>> {
         self.results.try_recv().ok()
+    }
+
+    /// Request a final save without blocking. On success the worker exits; on
+    /// failure it retains the pending snapshot and can accept edits or retry.
+    /// Do not schedule edits until the request has completed with an error.
+    pub fn request_finish(&self) -> io::Result<Receiver<io::Result<()>>> {
+        let (reply, result) = mpsc::channel();
+        self.edits
+            .send(Command::Finish(reply))
+            .map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "autosave worker stopped"))?;
+        Ok(result)
     }
 
     /// Flush the latest pending snapshot without waiting for its debounce delay.
@@ -100,6 +112,15 @@ fn run<S: TargetStorage>(
             Some(Command::Edit(snapshot, timestamp)) => {
                 pending = Some(snapshot);
                 edited_at = Some(timestamp);
+            }
+            Some(Command::Finish(reply)) => {
+                let result = save_pending(&mut storage, &mut pending);
+                let saved = result.is_ok();
+                let _ = reply.send(result);
+                if saved {
+                    return Ok(storage);
+                }
+                edited_at = None;
             }
             Some(Command::Stop) | None => {
                 save_pending(&mut storage, &mut pending)?;

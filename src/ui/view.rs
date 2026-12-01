@@ -64,7 +64,10 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
         (draft.action.label().to_owned(), EDIT_HELP.to_owned())
     } else {
         let title = markdown_heading(study.target.title()).0;
-        (format!("{phase:?}: {title}"), format!("{actions} | {NAV}"))
+        (
+            format!("{phase:?}: {title}"),
+            format!("{actions} | Esc: targets | {NAV}"),
+        )
     };
     let area = chrome(frame, &header, &help, status, study.draft.as_ref());
     let items = items(&study.target);
@@ -86,7 +89,7 @@ fn recall_view(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Option<&s
     let help = if study.recall.is_some() {
         "Esc: done editing | Enter: new line | ←/→: cursor | ↑/↓: line | Ctrl+C: quit"
     } else {
-        "f: finish reciting | Enter: edit recall | ↑/↓: question | PgUp/PgDn: scroll | q: quit"
+        "f: finish reciting | Enter: edit recall | Esc: targets | ↑/↓: question | PgUp/PgDn: scroll | q: quit"
     };
     let title = markdown_heading(study.target.title()).0;
     let header = format!(

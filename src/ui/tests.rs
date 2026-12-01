@@ -7,6 +7,7 @@ use unicode_width::UnicodeWidthStr;
 
 use super::*;
 
+mod menu;
 mod recite;
 mod review;
 

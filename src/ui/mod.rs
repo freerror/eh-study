@@ -7,6 +7,7 @@ mod view;
 
 use std::{
     io,
+    sync::mpsc::{Receiver, TryRecvError},
     thread::{self, JoinHandle},
     time::Duration,
 };
@@ -51,6 +52,7 @@ struct Active {
     study: StudyScreen,
     autosave: Autosave<StoredTarget>,
     save_error: Option<String>,
+    returning: Option<Receiver<io::Result<()>>>,
 }
 
 impl App {
@@ -71,7 +73,8 @@ impl App {
             |active| active.study.is_editing(),
         );
         if ((key.code == KeyCode::Char('c')) && key.modifiers.contains(KeyModifiers::CONTROL))
-            || (!editing && matches!(key.code, KeyCode::Char('q') | KeyCode::Esc))
+            || (!editing && key.code == KeyCode::Char('q'))
+            || (!editing && self.active.is_none() && key.code == KeyCode::Esc)
         {
             return false;
         }
@@ -83,8 +86,12 @@ impl App {
             return true;
         }
         if let Some(active) = &mut self.active {
-            if active.study.key(key) {
-                active.schedule();
+            if active.returning.is_none() {
+                if !editing && key.code == KeyCode::Esc {
+                    active.request_return();
+                } else if active.study.key(key) {
+                    active.schedule();
+                }
             }
         } else {
             self.picker_key(key);
@@ -184,6 +191,7 @@ impl App {
                     study: StudyScreen::new(target),
                     autosave,
                     save_error: None,
+                    returning: None,
                 });
                 self.picker.draft = None;
                 self.picker.status = None;
@@ -196,7 +204,21 @@ impl App {
     /// anything visible to the user changed.
     pub fn poll(&mut self) -> bool {
         if let Some(active) = &mut self.active {
-            return active.poll();
+            return match active.return_result() {
+                None => active.poll(),
+                Some(Ok(())) => {
+                    self.active = None;
+                    self.refresh();
+                    true
+                }
+                Some(Err(err)) => {
+                    active.poll(); // Drain any older autosave status before showing this error.
+                    active.save_error = Some(format!(
+                        "Save failed; still on target (Esc to retry): {err}"
+                    ));
+                    true
+                }
+            };
         }
         if !self
             .picker
@@ -235,7 +257,12 @@ impl App {
                 (Some(status), None) | (None, Some(status)) => Some(status.clone()),
                 (None, None) => None,
             };
-            view::study(frame, &mut active.study, status.as_deref());
+            let status = if active.returning.is_some() {
+                Some("Saving before returning to targets…")
+            } else {
+                status.as_deref()
+            };
+            view::study(frame, &mut active.study, status);
         } else {
             view::picker(
                 frame,
@@ -261,6 +288,23 @@ impl App {
 }
 
 impl Active {
+    fn request_return(&mut self) {
+        match self.autosave.request_finish() {
+            Ok(result) => self.returning = Some(result),
+            Err(err) => self.save_error = Some(format!("Could not return to targets: {err}")),
+        }
+    }
+
+    fn return_result(&mut self) -> Option<io::Result<()>> {
+        let result = match self.returning.as_ref()?.try_recv() {
+            Ok(result) => result,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => Err(io::Error::other("autosave worker stopped")),
+        };
+        self.returning = None;
+        Some(result)
+    }
+
     fn schedule(&mut self) {
         if let Err(err) = self.autosave.schedule(&self.study.target) {
             self.save_error = Some(format!("Save failed: {err}"));
