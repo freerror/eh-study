@@ -1,6 +1,7 @@
-//! In-memory study workflow shared by terminal, desktop, or web clients.
+//! Study workflow and persistence shared by terminal, desktop, or web clients.
 
 mod session;
+pub mod storage;
 
 use std::{error::Error, fmt};
 
@@ -65,7 +66,7 @@ impl Error for StudyError {}
 
 /// Survey → Reading → Reciting → Reviewing. Reviewing can start another
 /// recitation without changing any earlier session.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudyTarget {
     title: String,
     phase: Phase,
