@@ -62,7 +62,7 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
     }
     let phase = study.target.phase();
     let actions = match phase {
-        Phase::Survey => "a: add question | r: begin reading",
+        Phase::Survey => "a: add question | e: edit question | r: begin reading",
         Phase::Reading => "s: start reciting | a: add bullet | n: add child | e: edit bullet",
         Phase::Reciting => return recall_view(frame, study, status),
         Phase::Reviewing => return review::render(frame, study, status),

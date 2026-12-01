@@ -90,7 +90,10 @@ impl StudyScreen {
                 return self.begin_reading();
             }
             KeyCode::Char('a') if self.target.phase() == Phase::Survey => {
-                self.start_draft(Edit::question(&self.target, self.view.selected), "");
+                self.start_draft(Edit::insert_question(&self.target, self.view.selected), "");
+            }
+            KeyCode::Char('e') if self.target.phase() == Phase::Survey => {
+                self.start_question_edit();
             }
             KeyCode::Char(c @ ('a' | 'n' | 'e')) if self.target.phase() == Phase::Reading => {
                 self.start_entry_edit(c);
@@ -193,6 +196,13 @@ impl StudyScreen {
             _ => {}
         }
         false
+    }
+
+    fn start_question_edit(&mut self) {
+        if let Some((edit, text)) = Edit::replace_question(&self.target, self.view.selected) {
+            self.draft = Some(Draft::new(edit, text));
+            self.notice = None;
+        }
     }
 
     fn start_entry_edit(&mut self, command: char) {

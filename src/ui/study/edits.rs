@@ -8,19 +8,31 @@ pub(in crate::ui) struct Edit {
 }
 
 enum Action {
-    Question(Option<QuestionId>),
+    InsertQuestion(Option<QuestionId>),
+    ReplaceQuestion(QuestionId),
     Insert(Location),
     Replace(Location),
 }
 
 impl Edit {
-    pub fn question(target: &StudyTarget, selected: usize) -> Self {
+    pub fn insert_question(target: &StudyTarget, selected: usize) -> Self {
         let after = target.questions().get(selected).map(|question| question.id);
         let row = after.map_or(0, |_| selected + 1);
         Self {
             row,
-            action: Action::Question(after),
+            action: Action::InsertQuestion(after),
         }
+    }
+
+    pub fn replace_question(target: &StudyTarget, row: usize) -> Option<(Self, &str)> {
+        let question = target.questions().get(row)?;
+        Some((
+            Self {
+                row,
+                action: Action::ReplaceQuestion(question.id),
+            },
+            &question.prompt,
+        ))
     }
 
     pub fn bullet<'a>(
@@ -66,29 +78,43 @@ impl Edit {
     }
 
     pub fn is_insert(&self) -> bool {
-        !matches!(self.action, Action::Replace(_))
+        matches!(self.action, Action::InsertQuestion(_) | Action::Insert(_))
     }
 
     pub fn number_and_depth(&self) -> (usize, usize) {
         match &self.action {
-            Action::Question(_) => (self.row + 1, 0),
+            Action::InsertQuestion(_) | Action::ReplaceQuestion(_) => (self.row + 1, 0),
             Action::Insert(location) | Action::Replace(location) => (0, location.path.len()),
         }
     }
 
     pub fn apply(&self, target: &mut StudyTarget, text: &str) -> Result<Location, String> {
-        let location = match &self.action {
-            Action::Question(after) => {
-                let question = target
-                    .insert_question_after(*after, text)
+        let question = match &self.action {
+            Action::InsertQuestion(after) => target
+                .insert_question_after(*after, text)
+                .map_err(|e| e.to_string())?,
+            Action::ReplaceQuestion(id) => {
+                target
+                    .set_question_prompt(*id, text)
                     .map_err(|e| e.to_string())?;
-                return Ok(Location {
-                    question,
-                    path: Vec::new(),
-                });
+                *id
             }
-            Action::Insert(location) | Action::Replace(location) => location,
+            Action::Insert(location) | Action::Replace(location) => {
+                return self.apply_bullet(target, location, text);
+            }
         };
+        Ok(Location {
+            question,
+            path: Vec::new(),
+        })
+    }
+
+    fn apply_bullet(
+        &self,
+        target: &mut StudyTarget,
+        location: &Location,
+        text: &str,
+    ) -> Result<Location, String> {
         if text.trim().is_empty() {
             return Err("Answer bullet must not be blank.".into());
         }

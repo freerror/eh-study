@@ -10,6 +10,7 @@ use super::*;
 mod layout;
 mod menu;
 mod modes;
+mod prompts;
 mod recite;
 mod review;
 

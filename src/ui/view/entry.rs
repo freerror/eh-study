@@ -21,10 +21,10 @@ pub(super) fn render(frame: &mut Frame<'_>, area: Rect, study: &mut StudyScreen)
         );
         return;
     }
-    let added_question = study
-        .draft
-        .as_ref()
-        .and_then(|draft| (draft.action.number_and_depth().0 > 0).then_some(draft.action.row));
+    let added_question = study.draft.as_ref().and_then(|draft| {
+        (draft.action.is_insert() && draft.action.number_and_depth().0 > 0)
+            .then_some(draft.action.row)
+    });
     let mut rows: Vec<Row> = items
         .into_iter()
         .enumerate()

@@ -171,6 +171,25 @@ impl StudyTarget {
         Ok(id)
     }
 
+    /// Change the wording in Survey without replacing the question or its answers.
+    pub fn set_question_prompt(
+        &mut self,
+        id: QuestionId,
+        prompt: impl Into<String>,
+    ) -> Result<(), StudyError> {
+        self.require_phase(&[Phase::Survey])?;
+        let prompt = prompt.into();
+        if prompt.trim().is_empty() {
+            return Err(StudyError::EmptyQuestion);
+        }
+        self.questions
+            .iter_mut()
+            .find(|question| question.id == id)
+            .ok_or(StudyError::UnknownQuestion(id))?
+            .prompt = prompt;
+        Ok(())
+    }
+
     pub fn begin_reading(&mut self) -> Result<(), StudyError> {
         self.require_phase(&[Phase::Survey])?;
         self.switch_mode(Phase::Reading)

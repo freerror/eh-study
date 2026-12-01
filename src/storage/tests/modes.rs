@@ -53,6 +53,28 @@ fn insertion_preserves_legacy_session_answers_and_round_trips_each_mode() {
     assert_eq!(store.open_target(basename(&stored)).unwrap().1, loaded);
 }
 
+#[test]
+fn session_load_still_rejects_unknown_duplicate_and_out_of_order_question_ids() {
+    let target = reviewed_target();
+    let saved = encode_session(&target, 0);
+    for (first, second) in [(1, 3), (1, 1), (2, 1)] {
+        let changed = saved
+            .replace(
+                "## Question 1: Same prompt",
+                &format!("## Question {first}: First"),
+            )
+            .replace(
+                "## Question 2: Same prompt",
+                &format!("## Question {second}: Second"),
+            );
+        let err = decode_session(&changed, target.questions()).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("unexpected or out-of-order recite question")
+        );
+    }
+}
+
 fn reviewed_target() -> StudyTarget {
     let mut target = StudyTarget::new("Topic").unwrap();
     target.add_question("Same prompt").unwrap();

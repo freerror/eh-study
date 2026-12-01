@@ -66,28 +66,32 @@ pub(super) fn decode_entry(text: &str) -> io::Result<(StudyTarget, bool)> {
 }
 
 fn decode_question(lines: &mut Document<'_>, index: usize) -> io::Result<Question> {
-    let prompt = unescape(lines.field("## ")?)?;
-    if prompt.trim().is_empty() {
-        return Err(invalid(StudyError::EmptyQuestion));
-    }
-    let id = if lines
-        .peek()
-        .is_some_and(|line| line.starts_with("Question ID: "))
-    {
-        lines
-            .field("Question ID: ")?
-            .parse::<usize>()
-            .map_err(invalid)?
-            .checked_sub(1)
-            .ok_or_else(|| invalid("question ID must be positive"))?
-    } else {
-        index
+    let prompt = decode_prompt(lines.field("## ")?)?;
+    let id = match lines.optional_field("Question ID: ") {
+        Some(id) => decode_question_id(id)?,
+        None => QuestionId(index),
     };
     Ok(Question {
-        id: QuestionId(id),
+        id,
         prompt,
         entry: decode_bullets(lines)?,
     })
+}
+
+fn decode_prompt(text: &str) -> io::Result<String> {
+    let prompt = unescape(text)?;
+    if prompt.trim().is_empty() {
+        return Err(invalid(StudyError::EmptyQuestion));
+    }
+    Ok(prompt)
+}
+
+fn decode_question_id(text: &str) -> io::Result<QuestionId> {
+    text.parse::<usize>()
+        .map_err(invalid)?
+        .checked_sub(1)
+        .map(QuestionId)
+        .ok_or_else(|| invalid("question ID must be positive"))
 }
 
 fn decode_bullets(lines: &mut Document<'_>) -> io::Result<Vec<EntryBullet>> {
@@ -140,7 +144,13 @@ pub(super) fn encode_session(target: &StudyTarget, index: usize) -> String {
         let Some(answer) = session.answer(question.id) else {
             continue;
         };
-        writeln!(out, "\n{}\n\nRecall:\n", question_heading(question)).unwrap();
+        writeln!(
+            out,
+            "\n## Question {}: {}\n\nRecall:\n",
+            question.id.0 + 1,
+            escape(&question.prompt)
+        )
+        .unwrap();
         encode_quote(&mut out, &answer.recall);
         let rating = answer
             .review
@@ -150,14 +160,6 @@ pub(super) fn encode_session(target: &StudyTarget, index: usize) -> String {
         encode_quote(&mut out, &answer.review.notes);
     }
     out
-}
-
-fn question_heading(question: &Question) -> String {
-    format!(
-        "## Question {}: {}",
-        question.id.0 + 1,
-        escape(&question.prompt)
-    )
 }
 
 pub(super) fn decode_session(
@@ -174,27 +176,26 @@ pub(super) fn decode_session(
         "Reviewing" => Phase::Reviewing,
         _ => return Err(invalid("invalid recite phase")),
     };
-    let count = if lines
-        .peek()
-        .is_some_and(|line| line.starts_with("Questions: "))
-    {
-        Some(
-            lines
-                .field("Questions: ")?
-                .parse::<usize>()
-                .map_err(invalid)?,
-        )
-    } else {
-        None // Legacy files did not store the question count.
-    };
+    // Legacy files did not store the question count.
+    let count = lines
+        .optional_field("Questions: ")
+        .map(str::parse::<usize>)
+        .transpose()
+        .map_err(invalid)?;
     let mut answers = Vec::new();
     let mut remaining = questions.iter();
-    while let Some(heading) = lines.peek() {
-        let question = remaining
-            .find(|question| question_heading(question) == heading)
-            .ok_or_else(|| invalid("unexpected or out-of-order recite question"))?;
-        lines.expect(heading)?;
-        answers.push((question.id, decode_answer(&mut lines)?));
+    while lines.peek().is_some() {
+        let (number, prompt) = lines
+            .field("## Question ")?
+            .split_once(": ")
+            .ok_or_else(|| invalid("invalid recite question heading"))?;
+        let id = decode_question_id(number)?;
+        // The heading's wording may predate a Survey edit; only the ID links the answer.
+        decode_prompt(prompt)?;
+        if !remaining.any(|question| question.id == id) {
+            return Err(invalid("unexpected or out-of-order recite question"));
+        }
+        answers.push((id, decode_answer(&mut lines)?));
     }
     if answers.is_empty() || count.is_some_and(|count| count != answers.len()) {
         return Err(invalid("invalid recite question count"));
@@ -271,6 +272,12 @@ impl<'a> Document<'a> {
         self.0.next();
         line.and_then(|line| line.strip_prefix(prefix))
             .ok_or_else(|| invalid(format!("expected {prefix:?}, found {line:?}")))
+    }
+
+    fn optional_field(&mut self, prefix: &str) -> Option<&'a str> {
+        let value = self.peek()?.strip_prefix(prefix)?;
+        self.0.next();
+        Some(value)
     }
 
     fn expect(&mut self, expected: &str) -> io::Result<()> {
