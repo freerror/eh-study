@@ -1,4 +1,4 @@
-use eh_study::{EntryBullet, QuestionId, StudyTarget};
+use eh_study::{EntryBullet, Phase, QuestionId, StudyTarget};
 
 use crate::ui::outline::{Item, Location};
 
@@ -118,31 +118,53 @@ impl Edit {
         if text.trim().is_empty() {
             return Err("Answer bullet must not be blank.".into());
         }
-        let mut entry = target
-            .question(location.question)
-            .ok_or("Question no longer exists.")?
-            .entry
-            .clone();
+        let reciting = target.phase() == Phase::Reciting;
+        let mut outline = if reciting {
+            recall_outline(target, location.question)?
+        } else {
+            target
+                .question(location.question)
+                .ok_or("Question no longer exists.")?
+                .entry
+                .clone()
+        };
         let (index, parent) = location.path.split_last().ok_or("Select a bullet first.")?;
-        let siblings = children_at(&mut entry, parent).ok_or("Bullet no longer exists.")?;
+        let siblings = children_at(&mut outline, parent).ok_or("Bullet no longer exists.")?;
         if self.is_insert() {
-            siblings.insert(
-                *index,
-                EntryBullet {
-                    text: text.into(),
-                    children: Vec::new(),
-                },
-            );
+            siblings.insert(*index, leaf(text));
         } else {
             siblings
                 .get_mut(*index)
                 .ok_or("Bullet no longer exists.")?
                 .text = text.into();
         }
-        target
-            .set_entry(location.question, entry)
-            .map_err(|e| e.to_string())?;
+        if reciting {
+            target.set_recall_outline(location.question, outline)
+        } else {
+            target.set_entry(location.question, outline)
+        }
+        .map_err(|e| e.to_string())?;
         Ok(location.clone())
+    }
+}
+
+fn recall_outline(target: &StudyTarget, id: QuestionId) -> Result<Vec<EntryBullet>, String> {
+    let answer = target
+        .sessions()
+        .last()
+        .and_then(|session| session.answer(id))
+        .ok_or("Question is not in this session.")?;
+    Ok(if answer.recall.is_empty() {
+        answer.recall_bullets().to_vec()
+    } else {
+        vec![leaf(&answer.recall)]
+    })
+}
+
+fn leaf(text: &str) -> EntryBullet {
+    EntryBullet {
+        text: text.into(),
+        children: Vec::new(),
     }
 }
 

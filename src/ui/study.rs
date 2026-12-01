@@ -1,7 +1,7 @@
 mod edits;
 
 use crossterm::event::{KeyCode, KeyEvent};
-use eh_study::{Phase, QuestionId, StudyTarget};
+use eh_study::{Phase, StudyTarget};
 
 pub(super) use self::edits::Edit;
 
@@ -22,7 +22,6 @@ pub(super) struct StudyScreen {
     pub target: StudyTarget,
     pub view: Viewport,
     pub draft: Option<Draft<Edit>>,
-    pub recall: Option<Draft<QuestionId>>,
     pub review: ReviewScreen,
     pub notice: Option<String>,
     pub choosing_mode: bool,
@@ -34,7 +33,6 @@ impl StudyScreen {
             target,
             view: Viewport::default(),
             draft: None,
-            recall: None,
             review: ReviewScreen::default(),
             notice: None,
             choosing_mode: false,
@@ -42,7 +40,7 @@ impl StudyScreen {
     }
 
     pub fn is_editing(&self) -> bool {
-        self.draft.is_some() || self.recall.is_some() || self.review.notes.is_some()
+        self.draft.is_some() || self.review.notes.is_some()
     }
 
     /// Handle one key without terminal or filesystem I/O. True means the study
@@ -56,15 +54,12 @@ impl StudyScreen {
             self.notice = None;
             return false;
         }
-        match self.target.phase() {
-            Phase::Reciting => return self.recite_key(key),
-            Phase::Reviewing => {
-                if self.review.notes.is_none() && key.code == KeyCode::Char('s') {
-                    return self.start_recite();
-                }
-                return self.review.key(key, &mut self.target, &mut self.notice);
+        let phase = self.target.phase();
+        if phase == Phase::Reviewing {
+            if self.review.notes.is_none() && key.code == KeyCode::Char('s') {
+                return self.start_recite();
             }
-            _ => {}
+            return self.review.key(key, &mut self.target, &mut self.notice);
         }
         if let Some(draft) = &mut self.draft {
             return match draft.key(key) {
@@ -83,19 +78,22 @@ impl StudyScreen {
             KeyCode::Down => self.view.step(1, items(&self.target).len()),
             KeyCode::PageUp => self.view.page(-1),
             KeyCode::PageDown => self.view.page(1),
-            KeyCode::Char('s') if self.target.phase() == Phase::Reading => {
+            KeyCode::Char('f') if phase == Phase::Reciting => return self.finish_recite(),
+            KeyCode::Char('s') if phase == Phase::Reading => {
                 return self.start_recite();
             }
-            KeyCode::Char('r') if self.target.phase() == Phase::Survey => {
+            KeyCode::Char('r') if phase == Phase::Survey => {
                 return self.begin_reading();
             }
-            KeyCode::Char('a') if self.target.phase() == Phase::Survey => {
+            KeyCode::Char('a') if phase == Phase::Survey => {
                 self.start_draft(Edit::insert_question(&self.target, self.view.selected), "");
             }
-            KeyCode::Char('e') if self.target.phase() == Phase::Survey => {
+            KeyCode::Char('e') if phase == Phase::Survey => {
                 self.start_question_edit();
             }
-            KeyCode::Char(c @ ('a' | 'n' | 'e')) if self.target.phase() == Phase::Reading => {
+            KeyCode::Char(c @ ('a' | 'n' | 'e'))
+                if matches!(phase, Phase::Reading | Phase::Reciting) =>
+            {
                 self.start_entry_edit(c);
             }
             _ => {}
@@ -155,47 +153,9 @@ impl StudyScreen {
         self.notice.is_none()
     }
 
-    fn recite_key(&mut self, key: KeyEvent) -> bool {
-        if let Some(editor) = &mut self.recall {
-            if key.code == KeyCode::Esc {
-                self.recall = None;
-                return false;
-            }
-            if !editor.multiline_key(key) {
-                return false;
-            }
-            self.notice = self
-                .target
-                .set_recall(editor.action, editor.text.as_str())
-                .err()
-                .map(|err| err.to_string());
-            return self.notice.is_none();
-        }
-
-        let questions = self.target.session_questions();
-        match key.code {
-            KeyCode::Up => self.view.step(-1, questions.len()),
-            KeyCode::Down => self.view.step(1, questions.len()),
-            KeyCode::PageUp => self.view.page(-1),
-            KeyCode::PageDown => self.view.page(1),
-            KeyCode::Enter => {
-                if let Some(question) = questions.get(self.view.selected)
-                    && let Some(answer) = self
-                        .target
-                        .sessions()
-                        .last()
-                        .and_then(|s| s.answer(question.id))
-                {
-                    self.recall = Some(Draft::new(question.id, &answer.recall));
-                }
-            }
-            KeyCode::Char('f') => {
-                self.notice = self.target.end_recite().err().map(|err| err.to_string());
-                return self.notice.is_none();
-            }
-            _ => {}
-        }
-        false
+    fn finish_recite(&mut self) -> bool {
+        self.notice = self.target.end_recite().err().map(|err| err.to_string());
+        self.notice.is_none()
     }
 
     fn start_question_edit(&mut self) {

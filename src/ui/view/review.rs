@@ -11,7 +11,7 @@ use super::{
     draw_single, item_lines,
 };
 use crate::ui::{
-    outline::{Item, Location, bullets},
+    outline::{Item, Location, bullets, recall_items},
     review::{ReviewScreen, similarity},
     study::StudyScreen,
     text::{input_lines, lines, markdown_heading},
@@ -102,7 +102,7 @@ fn review_row(
             .map(|line| line.style(entry_style)),
     );
     let mut entry = Vec::new();
-    bullets(&mut entry, &question.entry, location);
+    bullets(&mut entry, &question.entry, location.clone());
     if entry.is_empty() {
         body.extend(
             lines("(none)", width)
@@ -118,9 +118,19 @@ fn review_row(
         }));
     }
     body.extend(lines("Recited answer:", width));
-    let recall = nonblank(&answer.recall);
-    body.extend(lines(recall, width));
-    body.extend(advisory_lines(&question.entry, &answer.recall, width));
+    let mut recall = Vec::new();
+    recall_items(&mut recall, answer, location);
+    let recall_text = recall
+        .iter()
+        .map(|item| item.text)
+        .collect::<Vec<_>>()
+        .join("\n");
+    if recall_text.trim().is_empty() {
+        body.extend(lines("(none)", width));
+    } else {
+        body.extend(recall.iter().flat_map(|item| item_lines(item, width)));
+    }
+    body.extend(advisory_lines(&question.entry, &recall_text, width));
     body.push(Line::raw(""));
     body.extend(lines("Notes — mistakes or points to revisit:", width));
     let (notes, caret) = match &review.notes {

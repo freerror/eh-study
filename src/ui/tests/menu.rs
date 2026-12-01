@@ -55,15 +55,16 @@ fn esc_flushes_and_refreshes_the_menu_for_switching_targets() {
 }
 
 #[test]
-fn esc_finishes_recall_and_notes_editors_before_it_can_leave() {
+fn esc_closes_recall_and_notes_editors_before_it_can_leave() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_at_picker(&MarkdownStore::new(temp.path()));
     submit(&mut app, 'n', "Physics");
     submit(&mut app, 'a', "What flows?");
     app.key(ch('r'));
     app.key(ch('s'));
-    app.key(key(KeyCode::Enter));
-    type_app(&mut app, "Charge");
+    submit(&mut app, 'a', "Charge");
+    assert!(app.key(ch('e')));
+    type_app(&mut app, "discarded");
     assert!(app.key(key(KeyCode::Esc)));
     assert!(app.active.as_ref().unwrap().returning.is_none());
     back(&mut app);
@@ -85,7 +86,7 @@ fn esc_finishes_recall_and_notes_editors_before_it_can_leave() {
     let answer = target.sessions()[0]
         .answer(target.questions()[0].id)
         .unwrap();
-    assert_eq!(answer.recall, "Charge");
+    assert_eq!(answer.recall_bullets()[0].text, "Charge");
     assert_eq!(answer.review.notes, "Revise units");
     assert_eq!(answer.review.rating.unwrap().value(), 3);
     app.shutdown().unwrap();

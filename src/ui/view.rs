@@ -17,9 +17,9 @@ use self::chrome::{HEADING, chrome};
 
 use super::{
     draft::Draft,
-    outline::{Item, Location, Viewport},
+    outline::{Item, Viewport},
     study::{Edit, MODES, StudyScreen},
-    text::{input_lines, lines, markdown_heading, wrap},
+    text::{lines, markdown_heading, wrap},
 };
 
 const EDIT_HELP: &str = "Enter: commit | Esc: cancel | ←/→: cursor";
@@ -64,7 +64,7 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
     let actions = match phase {
         Phase::Survey => "a: add question | e: edit question | r: begin reading",
         Phase::Reading => "s: start reciting | a: add bullet | n: add child | e: edit bullet",
-        Phase::Reciting => return recall_view(frame, study, status),
+        Phase::Reciting => "f: finish reciting | a: add bullet | n: add child | e: edit bullet",
         Phase::Reviewing => return review::render(frame, study, status),
     };
     let title = markdown_heading(study.target.title()).0;
@@ -73,7 +73,11 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
     } else {
         format!("{actions} | Esc: targets | ↑/↓: select | PgUp/PgDn: scroll | Tab: modes | q: quit")
     };
-    let area = chrome::<()>(frame, &format!("{phase:?}: {title}"), &help, status, None);
+    let mut header = format!("{phase:?}: {title}");
+    if phase == Phase::Reciting {
+        header.push_str(&format!(" · Session {}", study.target.sessions().len()));
+    }
+    let area = chrome::<()>(frame, &header, &help, status, None);
     entry::render(frame, area, study);
 }
 
@@ -93,62 +97,6 @@ fn modes(frame: &mut Frame<'_>, study: &StudyScreen, status: Option<&str>) {
         })
         .collect();
     frame.render_widget(Paragraph::new(rows), area);
-}
-
-fn recall_view(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Option<&str>) {
-    let help = if study.recall.is_some() {
-        "Esc: done editing | Enter: new line | ←/→: cursor | ↑/↓: line | Ctrl+C: quit"
-    } else {
-        "f: finish reciting | Enter: edit recall | Esc: targets | ↑/↓: question | PgUp/PgDn: scroll | Tab: modes | q: quit"
-    };
-    let title = markdown_heading(study.target.title()).0;
-    let header = format!(
-        "Reciting: {title} · Session {}",
-        study.target.sessions().len()
-    );
-    let area = chrome::<()>(frame, &header, help, status, None);
-    let rows = study
-        .target
-        .session_questions()
-        .into_iter()
-        .enumerate()
-        .map(|(index, question)| {
-            // Deliberately render only the prompt and this session's recall, never
-            // the entry outline or any earlier session's answers.
-            let item = Item {
-                location: Location {
-                    question: question.id,
-                    path: vec![],
-                },
-                number: index + 1,
-                text: &question.prompt,
-            };
-            let answer = study
-                .target
-                .sessions()
-                .last()
-                .and_then(|s| s.answer(question.id));
-            let editor = study
-                .recall
-                .as_ref()
-                .filter(|editor| editor.action == question.id);
-            let text = editor
-                .map(|editor| editor.text.as_str())
-                .or_else(|| answer.map(|answer| answer.recall.as_str()))
-                .unwrap_or_default();
-            recall_row(&item, text, area.width, editor.map(Draft::cursor))
-        });
-    draw_rows(frame, area, &mut study.view, rows);
-}
-
-fn recall_row(item: &Item<'_>, recall: &str, width: u16, cursor: Option<usize>) -> Row {
-    let mut lines = item_lines(item, width);
-    lines.push(Line::raw("Recall:"));
-    let (answer, caret) = input_lines(recall, cursor, width);
-    let cursor = caret.map(|(row, col)| (lines.len() + row, col));
-    lines.extend(answer);
-    lines.push(Line::raw(""));
-    Row { lines, cursor }
 }
 
 struct Row {

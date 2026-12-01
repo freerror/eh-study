@@ -19,7 +19,7 @@ pub enum Phase {
     Reviewing,
 }
 
-/// One entry bullet, with its nested bullets in display order.
+/// One answer bullet, with its nested bullets in display order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryBullet {
     pub text: String,
@@ -226,7 +226,22 @@ impl StudyTarget {
         recall: impl Into<String>,
     ) -> Result<(), StudyError> {
         self.require_phase(&[Phase::Reciting])?;
-        self.current_answer_mut(id)?.recall = recall.into();
+        let answer = self.current_answer_mut(id)?;
+        answer.recall = recall.into();
+        answer.recall_bullets.clear();
+        Ok(())
+    }
+
+    /// Replace the current recall with an outline, leaving its review intact.
+    pub fn set_recall_outline(
+        &mut self,
+        id: QuestionId,
+        bullets: Vec<EntryBullet>,
+    ) -> Result<(), StudyError> {
+        self.require_phase(&[Phase::Reciting])?;
+        let answer = self.current_answer_mut(id)?;
+        answer.recall.clear();
+        answer.recall_bullets = bullets;
         Ok(())
     }
 

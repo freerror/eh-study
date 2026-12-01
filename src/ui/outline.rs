@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use eh_study::{EntryBullet, Phase, QuestionId, StudyTarget};
+use eh_study::{EntryBullet, Phase, QuestionId, ReciteAnswer, StudyTarget};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Location {
@@ -17,7 +17,13 @@ pub(super) struct Item<'a> {
 
 pub(super) fn items(target: &StudyTarget) -> Vec<Item<'_>> {
     let mut items = Vec::new();
-    for (index, question) in target.questions().iter().enumerate() {
+    let session = target.sessions().last();
+    let questions: Vec<_> = if target.phase() == Phase::Reciting {
+        target.session_questions()
+    } else {
+        target.questions().iter().collect()
+    };
+    for (index, question) in questions.into_iter().enumerate() {
         let location = Location {
             question: question.id,
             path: Vec::new(),
@@ -27,11 +33,35 @@ pub(super) fn items(target: &StudyTarget) -> Vec<Item<'_>> {
             number: index + 1,
             text: &question.prompt,
         });
-        if target.phase() == Phase::Reading {
-            bullets(&mut items, &question.entry, location);
+        match target.phase() {
+            Phase::Reading => bullets(&mut items, &question.entry, location),
+            Phase::Reciting => {
+                if let Some(answer) = session.and_then(|session| session.answer(question.id)) {
+                    recall_items(&mut items, answer, location);
+                }
+            }
+            _ => {}
         }
     }
     items
+}
+
+pub(super) fn recall_items<'a>(
+    items: &mut Vec<Item<'a>>,
+    answer: &'a ReciteAnswer,
+    mut location: Location,
+) {
+    if !answer.recall.is_empty() {
+        // Present legacy prose as one bullet; do not parse literal list markers.
+        location.path.push(0);
+        items.push(Item {
+            location,
+            number: 0,
+            text: &answer.recall,
+        });
+    } else {
+        bullets(items, answer.recall_bullets(), location);
+    }
 }
 
 pub(super) fn bullets<'a>(

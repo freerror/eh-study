@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, error::Error, fmt};
 
-use crate::QuestionId;
+use crate::{EntryBullet, QuestionId};
 
 /// A learner's satisfaction rating from 1 to 5, where 5 means satisfied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,8 +42,16 @@ pub struct Review {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ReciteAnswer {
+    /// Legacy free-text recall, empty when the answer is stored as an outline.
     pub recall: String,
+    pub(crate) recall_bullets: Vec<EntryBullet>,
     pub review: Review,
+}
+
+impl ReciteAnswer {
+    pub fn recall_bullets(&self) -> &[EntryBullet] {
+        &self.recall_bullets
+    }
 }
 
 /// Recall and review state for one pass through a target's questions.

@@ -128,9 +128,7 @@ fn create_first_review(store: &MarkdownStore) {
     app.key(ch('r'));
     text_field(&mut app, 'a', "Electric charge");
     app.key(ch('s'));
-    app.key(key(KeyCode::Enter));
-    type_app(&mut app, "Charge");
-    app.key(key(KeyCode::Esc));
+    text_field(&mut app, 'a', "Charge");
     app.key(ch('f'));
     app.key(ch('4'));
     app.key(ch('n'));
@@ -147,7 +145,7 @@ fn assert_session(app: &App, index: usize, recall: &str, rating: u8, notes: &str
     let answer = target.sessions()[index]
         .answer(target.questions()[0].id)
         .unwrap();
-    assert_eq!(answer.recall, recall);
+    assert_eq!(answer.recall_bullets()[0].text, recall);
     assert_eq!(answer.review.rating.unwrap().value(), rating);
     assert_eq!(answer.review.notes, notes);
 }
@@ -169,15 +167,15 @@ fn full_keyboard_workflow_reopens_two_separate_reviews() {
     // the same debounced save; the second session must not swallow the edit.
     app.key(key(KeyCode::Right));
     app.key(ch('s'));
-    app.key(key(KeyCode::Enter));
-    type_app(&mut app, "Electric charge");
-    app.key(key(KeyCode::Esc));
+    text_field(&mut app, 'a', "Electric");
+    text_field(&mut app, 'n', "charge");
     app.key(ch('f'));
     let mut terminal = Terminal::new(TestBackend::new(80, 18)).unwrap();
     terminal.draw(|frame| app.render(frame)).unwrap();
     let text = screen(&terminal);
     assert!(text.contains("Session 2") && text.contains("Rating: unrated"));
     assert!(text.contains("Advisory similarity: High (100%)") && !text.contains("quiz tomorrow"));
+    assert!(text.lines().any(|line| line.starts_with("│     - charge")));
     app.key(ch('2'));
     app.key(ch('n'));
     type_app(&mut app, "Review examples");
@@ -190,7 +188,7 @@ fn full_keyboard_workflow_reopens_two_separate_reviews() {
         2
     );
     assert_session(&app, 0, "Charge", 5, notes);
-    assert_session(&app, 1, "Electric charge", 2, "Review examples");
+    assert_session(&app, 1, "Electric", 2, "Review examples");
     terminal.draw(|frame| app.render(frame)).unwrap();
     let text = screen(&terminal);
     assert!(

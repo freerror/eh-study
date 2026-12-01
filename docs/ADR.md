@@ -25,7 +25,7 @@
 
 ## Recite
 
-- *Decided*: Let the learner start reciting from the UI. Show each question prominently, hide all entry answers, and provide an answer field below each question for recall from memory.
+- *Decided*: Let the learner start reciting from the UI. Show each question prominently, hide all entry answers, and let the learner build a recall outline with the Reading mode’s bullet shortcuts. Older free-text answers appear as one editable bullet.
 
 ## Review
 

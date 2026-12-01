@@ -37,26 +37,24 @@ fn picker_border_and_padding_enclose_content_and_editor_cursor() {
 }
 
 #[test]
-fn multiline_recall_cursor_tracks_the_framed_content() {
+fn recall_bullet_cursor_tracks_the_framed_content() {
     let mut target = StudyTarget::new("Topic").unwrap();
     target.add_question("What did you learn?").unwrap();
     target.begin_reading().unwrap();
     target.start_recite().unwrap();
     let mut study = StudyScreen::new(target);
-    study.key(key(KeyCode::Enter));
     study.key(ch('a'));
-    study.key(key(KeyCode::Enter));
     study.key(ch('界'));
 
     let mut terminal = Terminal::new(TestBackend::new(48, 18)).unwrap();
     let text = draw_study(&mut terminal, &mut study);
     let row = text
         .lines()
-        .position(|line| line.starts_with("│ 界"))
+        .position(|line| line.starts_with("│   - 界"))
         .unwrap();
     assert_eq!(
         terminal.backend_mut().get_cursor_position().unwrap(),
-        Position::new(4, row as u16)
+        Position::new(8, row as u16)
     );
 }
 

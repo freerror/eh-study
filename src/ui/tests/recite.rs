@@ -33,7 +33,7 @@ fn assert_private(text: &str) {
 }
 
 #[test]
-fn recite_hides_entries_and_follows_the_multiline_editor_and_scrolling() {
+fn recite_hides_entries_and_follows_the_wrapped_bullet_editor_and_scrolling() {
     let mut study = StudyScreen::new(reading_target());
     let mut terminal = Terminal::new(TestBackend::new(32, 13)).unwrap();
     let text = draw_study(&mut terminal, &mut study);
@@ -43,41 +43,116 @@ fn recite_hides_entries_and_follows_the_multiline_editor_and_scrolling() {
     assert!(study.key(ch('s')));
     let text = draw_study(&mut terminal, &mut study);
     assert_private(&text);
-    assert!(text.contains("Q1 First question?") && text.contains("Recall:"));
-    assert!(text.contains("f: finish reciting"));
-    assert!(!study.key(key(KeyCode::Enter)));
-    for _ in 0..12 {
-        assert!(study.key(ch('界')));
-        assert!(study.key(key(KeyCode::Enter)));
-    }
-    for c in "last line".chars() {
-        assert!(study.key(ch(c)));
-    }
+    assert!(text.contains("Q1 First question?"));
+    assert!(text.contains("f: finish reciting") && text.contains("a: add bullet"));
+    assert!(!study.key(ch('a')));
+    type_study(&mut study, &format!("{} end", "界".repeat(204)));
     let text = draw_study(&mut terminal, &mut study);
     assert_private(&text);
-    assert!(text.contains("last line"));
-    assert!(text.contains("Enter: new line"));
-    assert!(!study.key(key(KeyCode::Home)));
-    assert!(!study.key(key(KeyCode::Up)));
-    assert!(study.key(ch('x')));
-    let id = study.target.questions()[0].id;
-    assert!(
-        study.target.sessions()[0]
-            .answer(id)
-            .unwrap()
-            .recall
-            .ends_with("x界\nlast line")
-    );
-
-    study.key(key(KeyCode::Esc));
-    study.key(key(KeyCode::PageDown));
+    assert!(text.contains("end"), "{text}");
+    assert!(text.contains("Enter: commit"));
+    assert!(study.key(key(KeyCode::Enter)));
+    study.key(key(KeyCode::Down));
     let text = draw_study(&mut terminal, &mut study);
     assert_private(&text);
-    assert!(text.contains("Q2 Second question?"));
+    assert!(text.contains("Q2 Second question?"), "{text}");
+    study.key(key(KeyCode::PageUp));
+    assert!(draw_study(&mut terminal, &mut study).contains('界'));
+    study.key(key(KeyCode::Up));
     study.key(key(KeyCode::Up));
     let text = draw_study(&mut terminal, &mut study);
     assert_private(&text);
     assert!(text.contains("Q1 First question?"));
+}
+
+#[test]
+fn recall_bullets_insert_inline_after_subtrees_and_edit_in_place() {
+    let mut study = StudyScreen::new(reading_target());
+    assert!(study.key(ch('s')));
+    let mut terminal = Terminal::new(TestBackend::new(72, 18)).unwrap();
+    assert!(!study.key(ch('a')));
+    assert!(!study.key(key(KeyCode::Enter)));
+    assert!(
+        study
+            .notice
+            .as_deref()
+            .unwrap()
+            .contains("must not be blank")
+    );
+    type_study(&mut study, "Parent");
+    assert_in_order(
+        &draw_study(&mut terminal, &mut study),
+        &["Q1", "  - Parent", "Q2"],
+    );
+    assert!(study.key(key(KeyCode::Enter)));
+    submit_study(&mut study, 'n', "Child");
+    study.key(key(KeyCode::Up));
+    assert!(!study.key(ch('a')));
+    type_study(&mut study, "Sibling");
+    assert_in_order(
+        &draw_study(&mut terminal, &mut study),
+        &["    - Child", "  - Sibling", "Q2"],
+    );
+    assert!(study.key(key(KeyCode::Enter)));
+    assert_eq!(study.view.selected, 3);
+    study.key(key(KeyCode::Up));
+    study.key(key(KeyCode::Up));
+    assert!(!study.key(ch('e')));
+    type_study(&mut study, " changed");
+    let text = draw_study(&mut terminal, &mut study);
+    assert_private(&text);
+    assert_in_order(&text, &["  - Parent changed", "    - Child", "  - Sibling"]);
+    assert!(study.key(key(KeyCode::Enter)));
+    let ids = study
+        .target
+        .questions()
+        .iter()
+        .map(|q| q.id)
+        .collect::<Vec<_>>();
+    let [first, second] = recalls(&study.target, 0, [ids[0], ids[1]]);
+    assert_eq!(
+        first,
+        [
+            branch("Parent changed", vec![leaf("Child")]),
+            leaf("Sibling")
+        ]
+    );
+    assert!(second.is_empty());
+}
+
+fn assert_in_order(text: &str, parts: &[&str]) {
+    let mut rest = text;
+    for part in parts {
+        rest = rest
+            .split_once(part)
+            .unwrap_or_else(|| panic!("missing {part:?} in {rest}"))
+            .1;
+    }
+}
+
+#[test]
+fn legacy_recall_can_take_a_child_without_reinterpreting_prose_or_losing_review() {
+    let mut target = reading_target();
+    let id = target.questions()[0].id;
+    let prose = "first line\n- literal list marker";
+    target.start_recite().unwrap();
+    target.set_recall(id, prose).unwrap();
+    target.end_recite().unwrap();
+    let review = eh_study::Review {
+        rating: Some(4.try_into().unwrap()),
+        notes: "existing notes".into(),
+    };
+    target.set_review(id, review.clone()).unwrap();
+    target.switch_mode(Phase::Reciting).unwrap();
+    let mut study = StudyScreen::new(target);
+    study.key(key(KeyCode::Down));
+    submit_study(&mut study, 'n', "new child");
+    let answer = study.target.sessions()[0].answer(id).unwrap();
+    assert_eq!(
+        answer.recall_bullets(),
+        [branch(prose, vec![leaf("new child")])]
+    );
+    assert_eq!(answer.review, review);
 }
 
 fn path_with(directory: &Path, description: &str) -> PathBuf {
@@ -99,15 +174,10 @@ fn use_crlf(path: &Path) -> String {
     text
 }
 
-fn type_recall(app: &mut App, answer: &str) {
+fn type_recall(app: &mut App, command: char, answer: &str) {
+    assert!(app.key(ch(command)));
+    type_app(app, answer);
     assert!(app.key(key(KeyCode::Enter)));
-    for c in answer.chars() {
-        assert!(app.key(if c == '\n' {
-            key(KeyCode::Enter)
-        } else {
-            ch(c)
-        }));
-    }
 }
 
 fn draw_app(app: &mut App) -> String {
@@ -116,8 +186,24 @@ fn draw_app(app: &mut App) -> String {
     screen(&terminal)
 }
 
-fn recalls(target: &StudyTarget, index: usize, ids: [QuestionId; 2]) -> [&str; 2] {
-    ids.map(|id| target.sessions()[index].answer(id).unwrap().recall.as_str())
+fn recalls(target: &StudyTarget, index: usize, ids: [QuestionId; 2]) -> [&[EntryBullet]; 2] {
+    ids.map(|id| {
+        target.sessions()[index]
+            .answer(id)
+            .unwrap()
+            .recall_bullets()
+    })
+}
+
+fn leaf(text: &str) -> EntryBullet {
+    branch(text, vec![])
+}
+
+fn branch(text: &str, children: Vec<EntryBullet>) -> EntryBullet {
+    EntryBullet {
+        text: text.into(),
+        children,
+    }
 }
 
 #[test]
@@ -134,25 +220,26 @@ fn recall_edits_restore_by_question_and_finish_persists_reviewing() {
     let entry_before = use_crlf(&entry);
     drop(stored);
 
-    let first_answer = "faq from memory\nsecond line";
+    let first = [branch("faq from memory", vec![leaf("second line")])];
+    let second = [leaf("other answer")];
     let mut app = open_selected(app_at_picker(&store));
     app.key(ch('s'));
-    type_recall(&mut app, first_answer);
-    assert!(app.key(key(KeyCode::Esc)));
+    type_recall(&mut app, 'a', "faq from memory");
+    type_recall(&mut app, 'n', "second line");
     await_poll(&mut app, |_| {
         store.open_target(name).is_ok_and(|(_, saved)| {
-            saved.phase() == Phase::Reciting && recalls(&saved, 0, ids) == [first_answer, ""]
+            saved.phase() == Phase::Reciting && recalls(&saved, 0, ids) == [&first[..], &[]]
         })
     });
     app.key(key(KeyCode::Down));
-    type_recall(&mut app, "other answer");
+    type_recall(&mut app, 'a', "other answer");
     assert!(!app.key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)));
     app.shutdown().unwrap();
 
     let mut restored = open_selected(app_at_picker(&store));
     let target = &restored.active.as_ref().unwrap().study.target;
     assert_eq!(target.phase(), Phase::Reciting);
-    assert_eq!(recalls(target, 0, ids), [first_answer, "other answer"]);
+    assert_eq!(recalls(target, 0, ids), [&first[..], &second[..]]);
     let text = draw_app(&mut restored);
     assert_private(&text);
     for expected in [
@@ -169,7 +256,7 @@ fn recall_edits_restore_by_question_and_finish_persists_reviewing() {
     restored.shutdown().unwrap();
     let target = store.open_target(name).unwrap().1;
     assert_eq!(target.phase(), Phase::Reviewing);
-    assert_eq!(recalls(&target, 0, ids), [first_answer, "other answer"]);
+    assert_eq!(recalls(&target, 0, ids), [&first[..], &second[..]]);
     assert_eq!(fs::read_to_string(entry).unwrap(), entry_before);
 }
 
@@ -196,8 +283,7 @@ fn another_recite_starts_blank_and_does_not_rewrite_the_previous_session() {
     assert!(text.contains("Session 2"));
     assert!(!text.contains("PreviousRecall"));
     app.key(key(KeyCode::Down));
-    type_recall(&mut app, "A different recall");
-    app.key(key(KeyCode::Esc));
+    type_recall(&mut app, 'a', "A different recall");
     app.key(ch('f'));
     app.shutdown().unwrap();
 
@@ -205,7 +291,10 @@ fn another_recite_starts_blank_and_does_not_rewrite_the_previous_session() {
     let loaded = store.open_target(name).unwrap().1;
     assert_eq!(loaded.sessions().len(), 2);
     assert_eq!(loaded.sessions()[0], target.sessions()[0]);
-    assert_eq!(recalls(&loaded, 1, ids), ["", "A different recall"]);
+    assert_eq!(
+        recalls(&loaded, 1, ids),
+        [&[][..], &[leaf("A different recall")][..]]
+    );
     assert_eq!(fs::read_to_string(first_session).unwrap(), first_before);
     assert_eq!(fs::read_dir(directory).unwrap().count(), 3);
 }

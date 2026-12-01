@@ -1,5 +1,5 @@
 //! A small, line-oriented Markdown format. Escape backslashes and line breaks
-//! in headings and bullets; recall and notes use multiline blockquotes.
+//! in headings and bullets; legacy recall and review notes use multiline blockquotes.
 
 use std::{fmt::Write, io, iter::Peekable, str::Lines};
 
@@ -151,7 +151,11 @@ pub(super) fn encode_session(target: &StudyTarget, index: usize) -> String {
             escape(&question.prompt)
         )
         .unwrap();
-        encode_quote(&mut out, &answer.recall);
+        if answer.recall_bullets.is_empty() {
+            encode_quote(&mut out, &answer.recall);
+        } else {
+            encode_bullets(&mut out, &answer.recall_bullets, 0);
+        }
         let rating = answer
             .review
             .rating
@@ -205,12 +209,18 @@ pub(super) fn decode_session(
 
 fn decode_answer(lines: &mut Document<'_>) -> io::Result<ReciteAnswer> {
     lines.expect("Recall:")?;
-    let recall = lines.quote()?;
+    let recall_bullets = decode_bullets(lines)?;
+    let recall = if recall_bullets.is_empty() {
+        lines.quote()?
+    } else {
+        String::new()
+    };
     let rating = decode_rating(lines.field("Rating: ")?)?;
     lines.expect("Review notes:")?;
     let notes = lines.quote()?;
     Ok(ReciteAnswer {
         recall,
+        recall_bullets,
         review: Review { rating, notes },
     })
 }
