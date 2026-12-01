@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>eh-study · Study workspace</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <header class="app-bar">
+    <div class="bar-inner">
+      <button class="brand" id="library" type="button" title="Return to the study library" aria-label="eh-study library">
+        <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true" fill="none">
+          <rect x="1" y="1" width="30" height="30" rx="8" stroke="currentColor"/>
+          <path d="M8 10h8m-8 6h16M8 22h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="23" cy="10" r="1.6" fill="currentColor"/>
+        </svg>
+        <span>eh-study</span>
+      </button>
+      <span class="bar-divider"></span><span class="bar-label">Study workspace</span>
+      <span class="save-state" id="status" role="status">Loading library…</span>
+    </div>
+    <div id="error" class="error" role="alert" hidden></div>
+  </header>
+  <main id="workspace" tabindex="-1"><p class="loading">Loading your study library…</p></main>
+  <footer class="app-footer"><span>LOCAL WORKSPACE</span><span>Markdown on your device</span></footer>
+</body>
+</html>

@@ -1,0 +1,205 @@
+import {afterAll, beforeAll, expect, test} from "bun:test";
+import {mkdtemp, readdir, readFile, rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {chromium} from "playwright";
+
+let root, server, browser, url;
+
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), "eh-study-browser-"));
+  server = Bun.spawn([process.execPath, "web/server.js"], {
+    env: {...process.env, EH_STUDY_WEB_PORT: "0", XDG_DATA_HOME: root, LOCALAPPDATA: root},
+    stdout: "pipe", stderr: "inherit",
+  });
+  const reader = server.stdout.getReader();
+  let output = "";
+  while (!output.includes("\n")) {
+    const {value, done} = await reader.read();
+    if (done) throw new Error("The study server did not start.");
+    output += new TextDecoder().decode(value);
+  }
+  reader.releaseLock();
+  url = new URL(output.trim().split(" ").at(-1));
+  browser = await chromium.launch({channel: "chromium"});
+}, 40_000);
+
+afterAll(async () => {
+  await browser?.close();
+  server?.kill();
+  await server?.exited;
+  if (root) await rm(root, {recursive: true, force: true});
+});
+
+async function waitSaved(page) {
+  await page.getByRole("status").filter({hasText: "Saved on device"}).waitFor();
+}
+
+async function fill(page, label, value) {
+  const field = page.getByRole("textbox", {name: label, exact: true});
+  await field.fill(value);
+  await field.press("Enter");
+  await field.waitFor({state: "detached"});
+  await waitSaved(page);
+}
+
+async function newTarget(page, name) {
+  await page.goto(url.href);
+  await page.getByRole("heading", {name: "Study library"}).waitFor();
+  await page.keyboard.press("n");
+  await fill(page, "Target title", name);
+}
+
+async function addQuestion(page, text) {
+  await page.keyboard.press("a");
+  await fill(page, "New question", text);
+}
+
+async function addBullet(page, key, text) {
+  await page.keyboard.press(key);
+  await fill(page, "New bullet", text);
+}
+
+async function mode(page, phase) {
+  await page.getByRole("heading", {name: phase, exact: true}).waitFor();
+  await waitSaved(page);
+}
+
+async function surveyFlow(page) {
+  await newTarget(page, "Charge & current");
+  await addQuestion(page, "What is current?");
+  await addQuestion(page, "What is voltage?");
+  await page.keyboard.press("k");
+  await page.keyboard.press("a");
+  const editor = page.getByRole("textbox", {name: "New question"});
+  expect(await editor.locator("xpath=../..").innerText()).toStartWith("02");
+  await editor.press("Escape");
+  await editor.waitFor({state: "detached"});
+  await page.keyboard.press("e");
+  await fill(page, "Edit question", "How does current flow?");
+  await addQuestion(page, "Temporary question");
+  page.once("dialog", dialog => dialog.accept());
+  await page.keyboard.press("d");
+  await page.locator(".question-row").filter({hasText: "Temporary question"}).waitFor({state: "detached"});
+  await page.keyboard.press("k");
+  await page.keyboard.press("r");
+  await mode(page, "Read");
+}
+
+async function readFlow(page) {
+  await addBullet(page, "a", "Flow of charge");
+  await addBullet(page, "n", "Through a circuit");
+  const nested = page.locator(".answer-editor .bullets .bullets");
+  expect(await nested.innerText()).toContain("Through a circuit");
+  await page.keyboard.press("e");
+  await fill(page, "Edit bullet", "Through a closed circuit");
+  await addBullet(page, "a", "Temporary bullet");
+  page.once("dialog", dialog => dialog.accept());
+  await page.keyboard.press("d");
+  await page.getByRole("button", {name: "Temporary bullet"}).waitFor({state: "detached"});
+  await page.keyboard.press("s");
+  await mode(page, "Recite");
+  expect(await page.getByText("Flow of charge").count()).toBe(0);
+}
+
+async function reviewFlow(page) {
+  await addBullet(page, "a", "Flow of charge");
+  await addBullet(page, "n", "Through a closed circuit");
+  await page.keyboard.press("f");
+  await mode(page, "Review");
+  expect(await page.getByText("High (100%)").count()).toBe(1);
+  await page.keyboard.press("4");
+  await page.locator('[aria-label="Rate 4 out of 5"][aria-pressed="true"]').waitFor();
+  const notes = page.getByRole("textbox", {name: "Review notes"});
+  await notes.fill("Revisit units.\nCompare with voltage.");
+  await waitSaved(page);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("m");
+  await page.keyboard.press("2");
+  await mode(page, "Read");
+  await page.getByRole("button", {name: "Review", exact: true}).click();
+  await mode(page, "Review");
+  expect(await page.getByText("Session 1").count()).toBe(1);
+  await notes.fill("Revisit units.\nCompare with voltage.\nCheck the circuit.");
+  await page.getByRole("button", {name: "← Library"}).click();
+  await page.getByRole("heading", {name: "Study library"}).waitFor();
+  await page.getByRole("button", {name: /Charge & current/}).click();
+  await mode(page, "Review");
+  await page.reload();
+  await mode(page, "Review");
+  expect(await notes.inputValue()).toBe("Revisit units.\nCompare with voltage.\nCheck the circuit.");
+}
+
+test("keyboard workflow, saved Markdown, and mobile review", async () => {
+  const page = await browser.newPage({viewport: {width: 1300, height: 960}});
+  const problems = [];
+  page.on("pageerror", problem => problems.push(problem.message));
+  page.on("console", message => { if (message.type() === "error") problems.push(message.text()); });
+  try {
+    await surveyFlow(page);
+    await readFlow(page);
+    await reviewFlow(page);
+    await page.setViewportSize({width: 375, height: 812});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    expect(await page.locator(".answer-card").count()).toBe(2);
+    if (process.env.EH_STUDY_SCREENSHOT) await page.screenshot({path: process.env.EH_STUDY_SCREENSHOT});
+    await page.keyboard.press("s");
+    await mode(page, "Recite");
+    await page.getByText("Session 2").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("heading", {name: "Study library"}).waitFor();
+    await page.getByRole("button", {name: /Charge & current/}).click();
+    await mode(page, "Recite");
+    expect(problems).toEqual([]);
+    await checkMarkdown();
+  } finally {
+    await page.close();
+  }
+}, 30_000);
+
+async function checkMarkdown() {
+  const library = join(root, "eh-study");
+  const [target] = await readdir(library);
+  const directory = join(library, target);
+  const files = await readdir(directory);
+  expect(files).toHaveLength(3);
+  const entry = await readFile(join(directory, files.find(file => file.includes("_Entry_"))), "utf8");
+  expect(entry).toContain("## How does current flow?");
+  expect(entry).toContain("  - Through a closed circuit");
+  const recalls = await Promise.all(files.filter(file => file.includes("_Recite_")).map(file => readFile(join(directory, file), "utf8")));
+  expect(recalls.join("\n")).toContain("Revisit units.");
+}
+
+async function api(message, options = {}) {
+  return fetch(new URL("/api", url), {
+    method: "POST", headers: {Origin: url.origin, "Content-Type": "application/json", ...options}, body: JSON.stringify(message),
+  });
+}
+
+test("only the same origin can write; stale tabs cannot overwrite saved edits", async () => {
+  const forbidden = await api({kind: "create", title: "Not allowed"}, {Origin: "https://example.org"});
+  expect(forbidden.status).toBe(403);
+  const created = await api({kind: "create", title: "Tab collision"});
+  const {name, revision} = await created.json();
+  const insert = text => api({kind: "change", name, revision, action: {type: "insert_question", text}});
+  expect((await insert("First edit")).status).toBe(200);
+  expect((await insert("Stale edit")).status).toBe(409);
+  const target = await (await api({kind: "open", name})).json();
+  expect(target.questions.map(q => q.prompt)).toEqual(["First edit"]);
+});
+
+test("reciting never sends reading answers to the browser", async () => {
+  const create = await api({kind: "create", title: "Recall privacy"});
+  let view = await create.json();
+  const change = async action => {
+    const response = await api({kind: "change", name: view.name, revision: view.revision, action});
+    expect(response.status).toBe(200);
+    view = await response.json();
+  };
+  await change({type: "insert_question", text: "What is the detail?"});
+  await change({type: "mode", phase: "reading"});
+  await change({type: "insert_bullet", index: 0, path: [0], text: "Reading only"});
+  expect(view.questions[0].entry[0].text).toBe("Reading only");
+  await change({type: "start"});
+  expect(view.questions[0]).toEqual({index: 0, prompt: "What is the detail?", recall: []});
+});

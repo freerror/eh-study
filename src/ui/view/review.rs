@@ -1,4 +1,4 @@
-use eh_study::{EntryBullet, Question, Rating, ReciteAnswer};
+use eh_study::{EntryBullet, Question, Rating, ReciteAnswer, outline::similarity};
 use ratatui::{
     Frame,
     style::{Color, Modifier},
@@ -12,7 +12,7 @@ use super::{
 };
 use crate::ui::{
     outline::{Item, Location, bullets, recall_items},
-    review::{ReviewScreen, similarity},
+    review::ReviewScreen,
     study::StudyScreen,
     text::{input_lines, lines, markdown_heading},
 };

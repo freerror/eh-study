@@ -1,7 +1,5 @@
-use std::collections::BTreeSet;
-
 use crossterm::event::{KeyCode, KeyEvent};
-use eh_study::{EntryBullet, Rating, StudyTarget};
+use eh_study::{Rating, StudyTarget};
 
 use super::{
     draft::{Draft, save_key},
@@ -91,33 +89,9 @@ fn selected_rating(code: KeyCode) -> Option<Rating> {
     }
 }
 
-/// Jaccard overlap of distinct lowercase words, including nested entry bullets.
-/// Without words on both sides, there is no useful comparison.
-pub(super) fn similarity(entry: &[EntryBullet], recall: &str) -> Option<usize> {
-    fn collect_entry(entry: &[EntryBullet], words: &mut BTreeSet<String>) {
-        for bullet in entry {
-            words.extend(tokens(&bullet.text));
-            collect_entry(&bullet.children, words);
-        }
-    }
-    let mut expected = BTreeSet::new();
-    collect_entry(entry, &mut expected);
-    let recalled: BTreeSet<_> = tokens(recall).collect();
-    if expected.is_empty() || recalled.is_empty() {
-        return None;
-    }
-    Some(100 * expected.intersection(&recalled).count() / expected.union(&recalled).count())
-}
-
-fn tokens(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.split(|c: char| !c.is_alphanumeric())
-        .filter(|token| !token.is_empty())
-        .map(str::to_lowercase)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use eh_study::{EntryBullet, outline::similarity};
 
     #[test]
     fn advisory_requires_words_on_both_sides() {

@@ -1,0 +1,12 @@
+{
+  "name": "eh-study-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "web": "bun web/server.js",
+    "test:web": "bun test web/study.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}

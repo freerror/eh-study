@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, error::Error, fmt};
 use crate::{EntryBullet, QuestionId};
 
 /// A learner's satisfaction rating from 1 to 5, where 5 means satisfied.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Rating(u8);
 
 impl Rating {
@@ -34,13 +34,13 @@ impl fmt::Display for InvalidRating {
 
 impl Error for InvalidRating {}
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct Review {
     pub rating: Option<Rating>,
     pub notes: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct ReciteAnswer {
     /// Legacy free-text recall, empty when the answer is stored as an outline.
     pub recall: String,
@@ -55,7 +55,7 @@ impl ReciteAnswer {
 }
 
 /// Recall and review state for one pass through a target's questions.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ReciteSession {
     answers: BTreeMap<QuestionId, ReciteAnswer>,
 }

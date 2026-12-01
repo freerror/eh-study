@@ -88,6 +88,16 @@ impl MarkdownStore {
         Ok(names)
     }
 
+    /// Read the display title without loading any recall sessions.
+    pub fn target_title(&self, name: &str) -> io::Result<String> {
+        let (_, slug) =
+            target_slug(name).ok_or_else(|| invalid("invalid target directory name"))?;
+        let (entry, _) = find_files(&self.root.join(name), slug)?;
+        read_markdown(&entry, |text| {
+            decode_entry(text).map(|(target, _)| target.title)
+        })
+    }
+
     /// Reopen a target by directory basename (not a path). This reads from disk.
     pub fn open_target(&self, name: &str) -> io::Result<(StoredTarget, StudyTarget)> {
         let (created, slug) = target_slug(name).ok_or_else(|| {

@@ -1,5 +1,6 @@
 //! Study workflow and persistence shared by terminal, desktop, or web clients.
 
+pub mod outline;
 mod session;
 pub mod storage;
 
@@ -11,7 +12,12 @@ pub use session::{InvalidRating, Rating, ReciteAnswer, ReciteSession, Review};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct QuestionId(usize);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Phase {
     Survey,
     Reading,
@@ -20,13 +26,14 @@ pub enum Phase {
 }
 
 /// One answer bullet, with its nested bullets in display order.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "web", derive(serde::Serialize))]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct EntryBullet {
     pub text: String,
     pub children: Vec<EntryBullet>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Question {
     pub id: QuestionId,
     pub prompt: String,
@@ -65,7 +72,7 @@ impl fmt::Display for StudyError {
 impl Error for StudyError {}
 
 /// A study target with a freely selectable mode and a history of recall sessions.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct StudyTarget {
     title: String,
     phase: Phase,

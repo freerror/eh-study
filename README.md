@@ -1,8 +1,20 @@
 # eh-study
 
-Turn something you’re reading into a set of questions you can answer from memory. eh-study is a keyboard-driven terminal app for studying at your own pace.
+Turn something you’re reading into a set of questions you can answer from memory. Study at your own pace in the terminal or the browser. Both use the same local Markdown library.
 
-## Get started
+## Browser
+
+With a current stable Rust toolchain and [Bun](https://bun.sh/), run:
+
+```sh
+bun run web
+```
+
+Open the printed address (default: `http://127.0.0.1:4317`) and choose **New target**. The browser app listens only on this computer; it does not use an account or cloud storage. Set `EH_STUDY_WEB_PORT` if the default port is taken.
+
+Click **Survey**, **Read**, **Recite**, or **Review** to change modes. The toolbar shows shortcuts for inline question and bullet editing and starting fresh sessions. In Review, press `1`–`5` to rate your recall. Use `↑` / `↓` or `j` / `k` to select an item, `←` / `→` or `h` / `l` to change modes, `m` then `1`–`4` to jump to a mode, and `Esc` to cancel a draft or return to the library. Review notes autosave as you type. `Tab` moves between browser controls.
+
+## Terminal
 
 With a current stable Rust toolchain (including Cargo), run this from the project folder in an interactive terminal:
 
@@ -24,4 +36,4 @@ Use `↑` / `↓` (or `k` / `j`) to move between items and `Page Up` / `Page Dow
 
 ## Where your work goes
 
-Progress is autosaved as local Markdown. Reopen the same topic to pick up where you left off. Files live in `~/.local/share/eh-study` by default, or in `$XDG_DATA_HOME/eh-study` if set to an absolute path. On Windows, look in `%LOCALAPPDATA%\eh-study`.
+Progress is autosaved as local Markdown. Reopen the same topic in either app to pick up where you left off. Use one app at a time when editing a target; the two apps do not coordinate simultaneous writes. Files live in `~/.local/share/eh-study` by default, or in `$XDG_DATA_HOME/eh-study` if set to an absolute path. On Windows, look in `%LOCALAPPDATA%\eh-study`.

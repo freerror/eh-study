@@ -2,12 +2,17 @@
 name = "eh-study"
 version = "0.1.0"
 edition = "2024"
+default-run = "eh-study"
 
 [features]
 default = ["tui"]
 tui = ["dep:crossterm", "dep:ratatui", "dep:unicode-segmentation", "dep:unicode-width"]
 
+web = ["dep:serde", "dep:serde_json"]
+
 [dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 tempfile = "3"
 crossterm = { version = "0.28", optional = true }
@@ -19,3 +24,8 @@ unicode-width = { version = "0.2", optional = true }
 name = "eh-study"
 path = "src/main.rs"
 required-features = ["tui"]
+
+[[bin]]
+name = "eh-study-web"
+path = "src/web/main.rs"
+required-features = ["web"]
