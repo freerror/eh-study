@@ -1,3 +1,5 @@
+mod review;
+
 use ratatui::{
     Frame,
     layout::{Position, Rect},
@@ -55,7 +57,8 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
     let actions = match phase {
         Phase::Survey => "a: add question | r: begin reading",
         Phase::Reading => "s: start reciting | a: add bullet | n: add child | e: edit bullet",
-        Phase::Reciting | Phase::Reviewing => return recall_view(frame, study, status),
+        Phase::Reciting => return recall_view(frame, study, status),
+        Phase::Reviewing => return review::render(frame, study, status),
     };
     let (header, help) = if let Some(draft) = &study.draft {
         (draft.action.label().to_owned(), EDIT_HELP.to_owned())
@@ -80,17 +83,14 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
 }
 
 fn recall_view(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Option<&str>) {
-    let phase = study.target.phase();
-    let help = match (phase, study.recall.is_some()) {
-        (_, true) => "Esc: done editing | Enter: new line | ←/→: cursor | ↑/↓: line | Ctrl+C: quit",
-        (Phase::Reciting, false) => {
-            "f: finish reciting | Enter: edit recall | ↑/↓: question | PgUp/PgDn: scroll | q: quit"
-        }
-        _ => "s: recite again | ↑/↓: question | PgUp/PgDn: scroll | q: quit",
+    let help = if study.recall.is_some() {
+        "Esc: done editing | Enter: new line | ←/→: cursor | ↑/↓: line | Ctrl+C: quit"
+    } else {
+        "f: finish reciting | Enter: edit recall | ↑/↓: question | PgUp/PgDn: scroll | q: quit"
     };
     let title = markdown_heading(study.target.title()).0;
     let header = format!(
-        "{phase:?}: {title} · Session {}",
+        "Reciting: {title} · Session {}",
         study.target.sessions().len()
     );
     let area = chrome::<()>(frame, &header, help, status, None);
@@ -254,6 +254,31 @@ fn draw_rows(
             line
         })
         .collect();
+    draw_window(frame, area, rows, cursor, visible);
+}
+
+fn draw_single(frame: &mut Frame<'_>, area: Rect, view: &mut Viewport, row: Row) {
+    let visible = view.visible(
+        &[0, row.lines.len()],
+        area.height.into(),
+        row.cursor.map(|c| c.0),
+    );
+    let rows = row
+        .lines
+        .into_iter()
+        .skip(visible.start)
+        .take(visible.len())
+        .collect();
+    draw_window(frame, area, rows, row.cursor, visible);
+}
+
+fn draw_window(
+    frame: &mut Frame<'_>,
+    area: Rect,
+    rows: Vec<Line<'static>>,
+    cursor: Option<(usize, u16)>,
+    visible: std::ops::Range<usize>,
+) {
     frame.render_widget(Paragraph::new(rows), area);
     if let Some((row, col)) = cursor
         && visible.contains(&row)

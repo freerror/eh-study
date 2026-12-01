@@ -4,6 +4,7 @@ use eh_study::{EntryBullet, Phase, QuestionId, StudyTarget};
 use super::{
     draft::{Draft, DraftEvent},
     outline::{Location, Viewport, items},
+    review::ReviewScreen,
 };
 
 pub(super) struct StudyScreen {
@@ -11,6 +12,7 @@ pub(super) struct StudyScreen {
     pub view: Viewport,
     pub draft: Option<Draft<Edit>>,
     pub recall: Option<Draft<QuestionId>>,
+    pub review: ReviewScreen,
     pub notice: Option<String>,
 }
 
@@ -38,19 +40,27 @@ impl StudyScreen {
             view: Viewport::default(),
             draft: None,
             recall: None,
+            review: ReviewScreen::default(),
             notice: None,
         }
     }
 
     pub fn is_editing(&self) -> bool {
-        self.draft.is_some() || self.recall.is_some()
+        self.draft.is_some() || self.recall.is_some() || self.review.notes.is_some()
     }
 
     /// Handle one key without terminal or filesystem I/O. True means the study
     /// changed and the caller should schedule a snapshot.
     pub fn key(&mut self, key: KeyEvent) -> bool {
-        if self.target.phase() == Phase::Reciting {
-            return self.recite_key(key);
+        match self.target.phase() {
+            Phase::Reciting => return self.recite_key(key),
+            Phase::Reviewing => {
+                if self.review.notes.is_none() && key.code == KeyCode::Char('s') {
+                    return self.start_recite();
+                }
+                return self.review.key(key, &mut self.target, &mut self.notice);
+            }
+            _ => {}
         }
         if let Some(draft) = &mut self.draft {
             return match draft.key(key) {
@@ -69,14 +79,8 @@ impl StudyScreen {
             KeyCode::Down => self.view.step(1, items(&self.target).len()),
             KeyCode::PageUp => self.view.page(-1),
             KeyCode::PageDown => self.view.page(1),
-            KeyCode::Char('s')
-                if matches!(self.target.phase(), Phase::Reading | Phase::Reviewing) =>
-            {
-                self.notice = self.target.start_recite().err().map(|err| err.to_string());
-                if self.notice.is_none() {
-                    self.view = Viewport::default();
-                    return true;
-                }
+            KeyCode::Char('s') if self.target.phase() == Phase::Reading => {
+                return self.start_recite();
             }
             KeyCode::Char('r') if self.target.phase() == Phase::Survey => {
                 self.notice = self.target.begin_reading().err().map(|err| err.to_string());
@@ -91,6 +95,15 @@ impl StudyScreen {
             _ => {}
         }
         false
+    }
+
+    fn start_recite(&mut self) -> bool {
+        self.notice = self.target.start_recite().err().map(|err| err.to_string());
+        if self.notice.is_none() {
+            self.view = Viewport::default();
+            self.review = ReviewScreen::default();
+        }
+        self.notice.is_none()
     }
 
     fn recite_key(&mut self, key: KeyEvent) -> bool {

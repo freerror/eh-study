@@ -34,7 +34,11 @@ pub(super) fn items(target: &StudyTarget) -> Vec<Item<'_>> {
     items
 }
 
-fn bullets<'a>(items: &mut Vec<Item<'a>>, entry: &'a [EntryBullet], mut location: Location) {
+pub(super) fn bullets<'a>(
+    items: &mut Vec<Item<'a>>,
+    entry: &'a [EntryBullet],
+    mut location: Location,
+) {
     for (index, bullet) in entry.iter().enumerate() {
         location.path.push(index);
         items.push(Item {

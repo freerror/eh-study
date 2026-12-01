@@ -8,6 +8,7 @@ use unicode_width::UnicodeWidthStr;
 use super::*;
 
 mod recite;
+mod review;
 
 fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
