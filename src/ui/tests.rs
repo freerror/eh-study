@@ -9,6 +9,7 @@ use super::*;
 
 mod layout;
 mod menu;
+mod modes;
 mod recite;
 mod review;
 
@@ -97,6 +98,7 @@ fn keyboard_adds_and_edits_bullets_without_losing_children_or_siblings() {
     study.key(key(KeyCode::Up));
     submit_study(&mut study, 'a', "## First answer");
     submit_study(&mut study, 'n', "Child detail");
+    study.key(key(KeyCode::Up)); // first answer
     submit_study(&mut study, 'a', "Sibling answer");
     study.key(key(KeyCode::Up)); // child
     study.key(key(KeyCode::Up)); // first answer

@@ -1,4 +1,5 @@
 mod chrome;
+mod entry;
 mod review;
 
 use ratatui::{
@@ -16,8 +17,8 @@ use self::chrome::{HEADING, chrome};
 
 use super::{
     draft::Draft,
-    outline::{Item, Location, Viewport, items},
-    study::StudyScreen,
+    outline::{Item, Location, Viewport},
+    study::{Edit, MODES, StudyScreen},
     text::{input_lines, lines, markdown_heading, wrap},
 };
 
@@ -56,6 +57,9 @@ pub(super) fn picker(frame: &mut Frame<'_>, picker: PickerView<'_>) {
 }
 
 pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Option<&str>) {
+    if study.choosing_mode {
+        return modes(frame, study, status);
+    }
     let phase = study.target.phase();
     let actions = match phase {
         Phase::Survey => "a: add question | r: begin reading",
@@ -63,36 +67,39 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
         Phase::Reciting => return recall_view(frame, study, status),
         Phase::Reviewing => return review::render(frame, study, status),
     };
-    let (header, help) = if let Some(draft) = &study.draft {
-        (draft.action.label().to_owned(), EDIT_HELP.to_owned())
+    let title = markdown_heading(study.target.title()).0;
+    let help = if study.draft.is_some() {
+        EDIT_HELP.to_owned()
     } else {
-        let title = markdown_heading(study.target.title()).0;
-        (
-            format!("{phase:?}: {title}"),
-            format!("{actions} | Esc: targets | {NAV}"),
-        )
+        format!("{actions} | Esc: targets | ↑/↓: select | PgUp/PgDn: scroll | Tab: modes | q: quit")
     };
-    let area = chrome(frame, &header, &help, status, study.draft.as_ref());
-    let items = items(&study.target);
-    if items.is_empty() {
-        frame.render_widget(
-            Paragraph::new(lines(
-                "Survey your target and add a question (a).",
-                area.width,
-            )),
-            area,
-        );
-    } else {
-        let rows = items.iter().map(|item| item_lines(item, area.width));
-        draw_rows(frame, area, &mut study.view, rows.map(Row::from));
-    }
+    let area = chrome::<()>(frame, &format!("{phase:?}: {title}"), &help, status, None);
+    entry::render(frame, area, study);
+}
+
+fn modes(frame: &mut Frame<'_>, study: &StudyScreen, status: Option<&str>) {
+    let help = "1–4: switch | Esc/Tab: cancel";
+    let area = chrome::<()>(frame, "Study modes", help, status, None);
+    let rows: Vec<_> = MODES
+        .iter()
+        .enumerate()
+        .flat_map(|(index, mode)| {
+            let current = if *mode == study.target.phase() {
+                " (current)"
+            } else {
+                ""
+            };
+            lines(&format!("{}: {mode:?}{current}", index + 1), area.width)
+        })
+        .collect();
+    frame.render_widget(Paragraph::new(rows), area);
 }
 
 fn recall_view(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Option<&str>) {
     let help = if study.recall.is_some() {
         "Esc: done editing | Enter: new line | ←/→: cursor | ↑/↓: line | Ctrl+C: quit"
     } else {
-        "f: finish reciting | Enter: edit recall | Esc: targets | ↑/↓: question | PgUp/PgDn: scroll | q: quit"
+        "f: finish reciting | Enter: edit recall | Esc: targets | ↑/↓: question | PgUp/PgDn: scroll | Tab: modes | q: quit"
     };
     let title = markdown_heading(study.target.title()).0;
     let header = format!(
@@ -102,8 +109,8 @@ fn recall_view(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Option<&s
     let area = chrome::<()>(frame, &header, help, status, None);
     let rows = study
         .target
-        .questions()
-        .iter()
+        .session_questions()
+        .into_iter()
         .enumerate()
         .map(|(index, question)| {
             // Deliberately render only the prompt and this session's recall, never
@@ -230,7 +237,7 @@ fn draw_window(
 
 fn item_lines(item: &Item<'_>, width: u16) -> Vec<Line<'static>> {
     let width = usize::from(width);
-    let prefix = item_prefix(item, width);
+    let prefix = item_prefix(item.number, item.location.path.len(), width);
     let indent = " ".repeat(prefix.width());
     let mut first = true;
     let mut out = Vec::new();
@@ -250,11 +257,10 @@ fn item_lines(item: &Item<'_>, width: u16) -> Vec<Line<'static>> {
     out
 }
 
-fn item_prefix(item: &Item<'_>, width: usize) -> String {
-    let depth = item.location.path.len();
+fn item_prefix(number: usize, depth: usize, width: usize) -> String {
     let max_indent = (width / 4).min(12);
     let prefix = if depth == 0 {
-        format!("Q{} ", item.number)
+        format!("Q{number} ")
     } else if depth.saturating_mul(2) <= max_indent || depth == 1 {
         format!("{}- ", " ".repeat((depth * 2).min(max_indent)))
     } else {

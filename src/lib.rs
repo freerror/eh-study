@@ -64,8 +64,7 @@ impl fmt::Display for StudyError {
 
 impl Error for StudyError {}
 
-/// Survey → Reading → Reciting → Reviewing. Reviewing can start another
-/// recitation without changing any earlier session.
+/// A study target with a freely selectable mode and a history of recall sessions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudyTarget {
     title: String,
@@ -101,7 +100,7 @@ impl StudyTarget {
     }
 
     pub fn question(&self, id: QuestionId) -> Option<&Question> {
-        self.questions.get(id.0)
+        self.questions.iter().find(|question| question.id == id)
     }
 
     /// Sessions in creation order; the last is the current one in Reciting or Reviewing.
@@ -109,35 +108,80 @@ impl StudyTarget {
         &self.sessions
     }
 
+    /// Questions covered by the latest session. Questions added afterward are
+    /// included only when a fresh session starts.
+    pub fn session_questions(&self) -> Vec<&Question> {
+        let Some(session) = self.sessions.last() else {
+            return Vec::new();
+        };
+        self.questions
+            .iter()
+            .filter(|question| session.answer(question.id).is_some())
+            .collect()
+    }
+
+    /// Change modes without discarding work. Reciting and Reviewing reuse the
+    /// latest session, creating one if none exists.
+    pub fn switch_mode(&mut self, phase: Phase) -> Result<(), StudyError> {
+        if phase != Phase::Survey && self.questions.is_empty() {
+            return Err(StudyError::NoQuestions);
+        }
+        if matches!(phase, Phase::Reciting | Phase::Reviewing) && self.sessions.is_empty() {
+            self.add_recite_session();
+        }
+        self.phase = phase;
+        Ok(())
+    }
+
     pub fn add_question(&mut self, prompt: impl Into<String>) -> Result<QuestionId, StudyError> {
+        self.insert_question_after(self.questions.last().map(|question| question.id), prompt)
+    }
+
+    /// Insert after a question, or at the start if no anchor is given.
+    /// Display order changes but existing question IDs do not.
+    pub fn insert_question_after(
+        &mut self,
+        after: Option<QuestionId>,
+        prompt: impl Into<String>,
+    ) -> Result<QuestionId, StudyError> {
         self.require_phase(&[Phase::Survey])?;
+        let index = match after {
+            Some(id) => {
+                self.questions
+                    .iter()
+                    .position(|question| question.id == id)
+                    .ok_or(StudyError::UnknownQuestion(id))?
+                    + 1
+            }
+            None => 0,
+        };
         let prompt = prompt.into();
         if prompt.trim().is_empty() {
             return Err(StudyError::EmptyQuestion);
         }
         let id = QuestionId(self.questions.len());
-        self.questions.push(Question {
-            id,
-            prompt,
-            entry: Vec::new(),
-        });
+        self.questions.insert(
+            index,
+            Question {
+                id,
+                prompt,
+                entry: Vec::new(),
+            },
+        );
         Ok(id)
     }
 
     pub fn begin_reading(&mut self) -> Result<(), StudyError> {
         self.require_phase(&[Phase::Survey])?;
-        if self.questions.is_empty() {
-            return Err(StudyError::NoQuestions);
-        }
-        self.phase = Phase::Reading;
-        Ok(())
+        self.switch_mode(Phase::Reading)
     }
 
     /// Replace a question's entry without changing the caller's bullet order.
     pub fn set_entry(&mut self, id: QuestionId, entry: Vec<EntryBullet>) -> Result<(), StudyError> {
         self.require_phase(&[Phase::Reading])?;
         self.questions
-            .get_mut(id.0)
+            .iter_mut()
+            .find(|question| question.id == id)
             .ok_or(StudyError::UnknownQuestion(id))?
             .entry = entry;
         Ok(())
@@ -146,11 +190,15 @@ impl StudyTarget {
     /// Start a blank session. Neither entries nor prior reviews have to be complete.
     pub fn start_recite(&mut self) -> Result<(), StudyError> {
         self.require_phase(&[Phase::Reading, Phase::Reviewing])?;
+        self.add_recite_session();
+        self.phase = Phase::Reciting;
+        Ok(())
+    }
+
+    fn add_recite_session(&mut self) {
         self.sessions.push(ReciteSession::new(
             self.questions.iter().map(|question| question.id),
         ));
-        self.phase = Phase::Reciting;
-        Ok(())
     }
 
     pub fn set_recall(

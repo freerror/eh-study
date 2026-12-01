@@ -54,15 +54,22 @@ pub struct ReciteSession {
 
 impl ReciteSession {
     pub(crate) fn new(questions: impl IntoIterator<Item = QuestionId>) -> Self {
-        Self {
-            answers: questions
+        Self::from_answers(
+            questions
                 .into_iter()
-                .map(|id| (id, ReciteAnswer::default()))
-                .collect(),
+                .map(|id| (id, ReciteAnswer::default())),
+        )
+    }
+
+    pub(crate) fn from_answers(
+        answers: impl IntoIterator<Item = (QuestionId, ReciteAnswer)>,
+    ) -> Self {
+        Self {
+            answers: answers.into_iter().collect(),
         }
     }
 
-    /// Includes one answer slot per question, in survey order, even if recall is blank.
+    /// Includes one answer slot per question at the start of this session, even if recall is blank.
     pub fn answers(&self) -> &BTreeMap<QuestionId, ReciteAnswer> {
         &self.answers
     }

@@ -19,7 +19,7 @@ use crate::ui::{
 
 pub(super) fn render(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Option<&str>) {
     let review = &mut study.review;
-    let questions = study.target.questions();
+    let questions = study.target.session_questions();
     let Some(question) = questions.get(review.selected) else {
         return;
     };
@@ -34,7 +34,7 @@ pub(super) fn render(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opt
     let help = if review.notes.is_some() {
         "Esc: done editing | Enter: new line | Arrows: cursor | Ctrl+C: quit"
     } else {
-        "↑/↓: question | ←/→ or 1–5: rate | n: edit notes | Esc: targets | PgUp/PgDn: scroll | s: recite again | q: quit"
+        "↑/↓: question | ←/→ or 1–5: rate | n: edit notes | Tab: modes | Esc: targets | PgUp/PgDn: scroll | s: recite again | q: quit"
     };
     let title = markdown_heading(study.target.title()).0;
     let header = format!(

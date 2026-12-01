@@ -19,7 +19,8 @@ impl ReviewScreen {
         target: &mut StudyTarget,
         notice: &mut Option<String>,
     ) -> bool {
-        let Some(question) = target.questions().get(self.selected) else {
+        let questions = target.session_questions();
+        let Some(question) = questions.get(self.selected) else {
             return false;
         };
         let id = question.id;
@@ -51,7 +52,7 @@ impl ReviewScreen {
             review = saved.clone();
             review.rating = Some(rating);
         } else {
-            self.navigate(key.code, target.questions().len(), &saved.notes);
+            self.navigate(key.code, questions.len(), &saved.notes);
             return false;
         }
         *notice = target

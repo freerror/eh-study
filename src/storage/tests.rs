@@ -8,6 +8,8 @@ use chrono::TimeZone;
 use super::*;
 use crate::{EntryBullet, Rating, Review};
 
+mod modes;
+
 fn minute(hour: u32, minute: u32) -> Minute {
     let time = chrono::Utc
         .with_ymd_and_hms(2026, 11, 30, hour, minute, 53)

@@ -95,8 +95,8 @@ impl MarkdownStore {
         })?;
         let directory = self.root.join(name);
         let (entry, session_files) = find_files(&directory, slug)?;
-        let mut target = read_markdown(&entry, decode_entry)?;
-        let sessions = load_sessions(&mut target, session_files)?;
+        let (mut target, paused) = read_markdown(&entry, decode_entry)?;
+        let sessions = load_sessions(&mut target, session_files, paused)?;
         let stored = StoredTarget {
             root: self.root.clone(),
             slug: slug.to_owned(),
@@ -134,7 +134,13 @@ fn find_files(directory: &Path, slug: &str) -> io::Result<(PathBuf, Vec<PathBuf>
     Ok((entry, sessions))
 }
 
-fn load_sessions(target: &mut StudyTarget, paths: Vec<PathBuf>) -> io::Result<Vec<PathBuf>> {
+fn load_sessions(
+    target: &mut StudyTarget,
+    paths: Vec<PathBuf>,
+    paused: bool,
+) -> io::Result<Vec<PathBuf>> {
+    // Legacy Reading entries used the last session file to determine the mode.
+    let use_session_mode = target.phase == Phase::Reading && !paused;
     let mut decoded = Vec::new();
     for path in paths {
         let (number, phase, session) =
@@ -148,11 +154,21 @@ fn load_sessions(target: &mut StudyTarget, paths: Vec<PathBuf>) -> io::Result<Ve
         if number != index + 1 || (index + 1 < count && phase != Phase::Reviewing) {
             return Err(at(&path, invalid("invalid session order or phase")));
         }
-        if target.phase == Phase::Survey {
-            return Err(at(&path, invalid("recite session before reading")));
+        if target.sessions.last().is_some_and(|previous| {
+            previous
+                .answers()
+                .keys()
+                .any(|&id| session.answer(id).is_none())
+        }) {
+            return Err(at(
+                &path,
+                invalid("session omits a question covered by its predecessor"),
+            ));
         }
         target.sessions.push(session);
-        target.phase = phase;
+        if use_session_mode {
+            target.phase = phase;
+        }
         files.push(path);
     }
     Ok(files)
@@ -205,10 +221,12 @@ impl StoredTarget {
     }
 
     fn save_entry(&mut self, target: &StudyTarget, now: impl FnOnce() -> Minute) -> io::Result<()> {
-        let text = encode_entry(target);
+        let paused = target.phase == Phase::Reading && !target.sessions.is_empty();
+        let text = encode_entry(target, paused);
         if let Some(path) = &self.entry {
             return replace_if_changed(path, &text, |existing| {
-                decode_entry(existing).is_ok_and(|entry| encode_entry(&entry) == text)
+                decode_entry(existing)
+                    .is_ok_and(|(entry, paused)| encode_entry(&entry, paused) == text)
             });
         }
         let now = now();

@@ -3,17 +3,28 @@
 
 use std::{fmt::Write, io, iter::Peekable, str::Lines};
 
-use crate::{EntryBullet, Phase, Question, QuestionId, Rating, ReciteSession, StudyTarget};
+use crate::{
+    EntryBullet, Phase, Question, QuestionId, Rating, ReciteAnswer, ReciteSession, Review,
+    StudyError, StudyTarget,
+};
 
-pub(super) fn encode_entry(target: &StudyTarget) -> String {
+const PAUSED_READING: &str = "Active mode: Reading";
+
+pub(super) fn encode_entry(target: &StudyTarget, paused: bool) -> String {
     let phase = if target.phase == Phase::Survey {
         "Survey"
     } else {
         "Reading"
     };
     let mut out = format!("# {}\n\nStudy phase: {phase}\n", escape(&target.title));
-    for question in &target.questions {
+    if paused {
+        writeln!(out, "\n{PAUSED_READING}").unwrap();
+    }
+    for (index, question) in target.questions.iter().enumerate() {
         writeln!(out, "\n## {}\n", escape(&question.prompt)).unwrap();
+        if question.id.0 != index {
+            writeln!(out, "Question ID: {}\n", question.id.0 + 1).unwrap();
+        }
         encode_bullets(&mut out, &question.entry, 0);
     }
     out
@@ -26,7 +37,7 @@ fn encode_bullets(out: &mut String, bullets: &[EntryBullet], indent: usize) {
     }
 }
 
-pub(super) fn decode_entry(text: &str) -> io::Result<StudyTarget> {
+pub(super) fn decode_entry(text: &str) -> io::Result<(StudyTarget, bool)> {
     let mut lines = Document::new(text);
     let title = unescape(lines.field("# ")?)?;
     let mut target = StudyTarget::new(title).map_err(invalid)?;
@@ -35,19 +46,48 @@ pub(super) fn decode_entry(text: &str) -> io::Result<StudyTarget> {
         "Survey" => false,
         _ => return Err(invalid("invalid entry phase")),
     };
+    let paused = reading && lines.peek() == Some(PAUSED_READING);
+    if paused {
+        lines.expect(PAUSED_READING)?;
+    }
     while lines.peek().is_some() {
-        let prompt = unescape(lines.field("## ")?)?;
-        let id = target.add_question(prompt).map_err(invalid)?;
-        let entry = decode_bullets(&mut lines)?;
-        if !reading && !entry.is_empty() {
-            return Err(invalid("entry bullets in survey phase"));
-        }
-        target.questions[id.0].entry = entry;
+        let question = decode_question(&mut lines, target.questions.len())?;
+        target.questions.push(question);
+    }
+    let mut ids: Vec<_> = target.questions.iter().map(|q| q.id.0).collect();
+    ids.sort_unstable();
+    if !ids.into_iter().eq(0..target.questions.len()) {
+        return Err(invalid("invalid or duplicate question IDs"));
     }
     if reading {
         target.begin_reading().map_err(invalid)?;
     }
-    Ok(target)
+    Ok((target, paused))
+}
+
+fn decode_question(lines: &mut Document<'_>, index: usize) -> io::Result<Question> {
+    let prompt = unescape(lines.field("## ")?)?;
+    if prompt.trim().is_empty() {
+        return Err(invalid(StudyError::EmptyQuestion));
+    }
+    let id = if lines
+        .peek()
+        .is_some_and(|line| line.starts_with("Question ID: "))
+    {
+        lines
+            .field("Question ID: ")?
+            .parse::<usize>()
+            .map_err(invalid)?
+            .checked_sub(1)
+            .ok_or_else(|| invalid("question ID must be positive"))?
+    } else {
+        index
+    };
+    Ok(Question {
+        id: QuestionId(id),
+        prompt,
+        entry: decode_bullets(lines)?,
+    })
 }
 
 fn decode_bullets(lines: &mut Document<'_>) -> io::Result<Vec<EntryBullet>> {
@@ -94,8 +134,12 @@ pub(super) fn session_phase(target: &StudyTarget, index: usize) -> Phase {
 pub(super) fn encode_session(target: &StudyTarget, index: usize) -> String {
     let phase = session_phase(target, index);
     let mut out = format!("# Recite session {}\n\nStudy phase: {phase:?}\n", index + 1);
+    let session = &target.sessions[index];
+    writeln!(out, "Questions: {}", session.answers().len()).unwrap();
     for question in &target.questions {
-        let answer = target.sessions[index].answer(question.id).unwrap();
+        let Some(answer) = session.answer(question.id) else {
+            continue;
+        };
         writeln!(out, "\n{}\n\nRecall:\n", question_heading(question)).unwrap();
         encode_quote(&mut out, &answer.recall);
         let rating = answer
@@ -130,20 +174,44 @@ pub(super) fn decode_session(
         "Reviewing" => Phase::Reviewing,
         _ => return Err(invalid("invalid recite phase")),
     };
-    let mut session = ReciteSession::new(questions.iter().map(|q| q.id));
-    for (index, question) in questions.iter().enumerate() {
-        lines.expect(&question_heading(question))?;
-        lines.expect("Recall:")?;
-        let answer = session.answer_mut(QuestionId(index)).unwrap();
-        answer.recall = lines.quote()?;
-        answer.review.rating = decode_rating(lines.field("Rating: ")?)?;
-        lines.expect("Review notes:")?;
-        answer.review.notes = lines.quote()?;
+    let count = if lines
+        .peek()
+        .is_some_and(|line| line.starts_with("Questions: "))
+    {
+        Some(
+            lines
+                .field("Questions: ")?
+                .parse::<usize>()
+                .map_err(invalid)?,
+        )
+    } else {
+        None // Legacy files did not store the question count.
+    };
+    let mut answers = Vec::new();
+    let mut remaining = questions.iter();
+    while let Some(heading) = lines.peek() {
+        let question = remaining
+            .find(|question| question_heading(question) == heading)
+            .ok_or_else(|| invalid("unexpected or out-of-order recite question"))?;
+        lines.expect(heading)?;
+        answers.push((question.id, decode_answer(&mut lines)?));
     }
-    if lines.peek().is_some() {
-        return Err(invalid("unexpected content after recite answers"));
+    if answers.is_empty() || count.is_some_and(|count| count != answers.len()) {
+        return Err(invalid("invalid recite question count"));
     }
-    Ok((number, phase, session))
+    Ok((number, phase, ReciteSession::from_answers(answers)))
+}
+
+fn decode_answer(lines: &mut Document<'_>) -> io::Result<ReciteAnswer> {
+    lines.expect("Recall:")?;
+    let recall = lines.quote()?;
+    let rating = decode_rating(lines.field("Rating: ")?)?;
+    lines.expect("Review notes:")?;
+    let notes = lines.quote()?;
+    Ok(ReciteAnswer {
+        recall,
+        review: Review { rating, notes },
+    })
 }
 
 fn decode_rating(value: &str) -> io::Result<Option<Rating>> {
