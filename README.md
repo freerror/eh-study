@@ -1,20 +1,29 @@
 # eh-study
 
-Turn something you’re reading into a set of questions you can answer from memory. Study at your own pace in the terminal or the browser. Both use the same local Markdown library.
+Study any "target" such as a book, video or lecture using a hybrid technique from SQ3R, Feynman and Cornell.  
+
+1. Survey the target material to write questions that probe your understanding.
+2. Read and summarize the material as a nested list of facts to learn.
+3. Recite the list of facts for each question from memory.
+4. Review to find your weaknesses.
 
 ## Browser
 
 ### Quick start with Docker
 
-From the project folder, run:
+1. On the server, start Docker and run this from the project folder (requires Docker Compose, Bash and curl):
 
-```sh
-docker compose up --build
-```
+   ```sh
+   ./scripts/first_run.sh
+   ```
 
-Docker sets up HTTPS automatically. On first use, import `certs/eh-study-root.crt` into your browser or system as a trusted certificate authority for websites. Then open **[https://127.0.0.1:8443](https://127.0.0.1:8443)** and choose **New target**.
+   Choose a unique password when prompted. The script starts the app, sets up HTTPS, and prints your server’s address.
 
-Only this computer can connect by default. For other devices, see [Home network access](#home-network-access). Press `Ctrl+C` to stop. Your notes stay in `data/`.
+2. On your phone or computer, open the **exact address printed by the script**, including `https://` and `:8443`. Accept the local certificate for that address. Sign in as **study** with the password you chose, then select **New target**.
+
+Keep the server on your trusted home network. Don’t forward port 8443 to the internet.
+
+**After setup**, run `docker compose down` to stop the app and `docker compose up -d` to start it again. Compose reads the saved settings from `.env`. You only need to rerun `./scripts/first_run.sh` to change the password or update the server’s LAN IP. Avoid `docker compose down -v` because it deletes the local certificate authority.
 
 ### Without Docker
 
@@ -33,22 +42,6 @@ When creating a target, add optional **Source notes** such as an author, URL, or
 Click **Survey**, **Read**, **Recite**, or **Review** to change modes. The toolbar shows shortcuts for inline question and bullet editing. In Review, press `1`–`5` to rate your recall, then choose **Finish session** to move on to a fresh recall session. Use `↑` / `↓` or `j` / `k` to select an item, `←` / `→` or `h` / `l` to change modes, `m` then `1`–`4` to jump to a mode, and `Esc` to cancel a draft or return to the library. Review notes autosave as you type. `Tab` moves between browser controls.
 
 In **Recite**, select a bullet and press `p` or click **Personal insight** to mark or unmark your own idea. It stays labeled in Review and in the session Markdown. The similarity score skips only marked bullets, not their unmarked children.
-
-### Home network access
-
-To share one library on your home network, set up a password on the Docker host:
-
-1. Run `docker run --rm -it caddy:2.11-alpine caddy hash-password --algorithm argon2id` and enter a unique password.
-2. Create `.env` in the project folder (or rename your existing `.env.lan`). Use your server’s private IPv4 address and paste the **hash**, not the password, between the single quotes:
-
-   ```dotenv
-   EH_STUDY_LAN_IP=192.168.1.23
-   EH_STUDY_PASSWORD_HASH='paste the full hash here'
-   ```
-
-3. Run `docker compose up --build`. On each device, securely copy and trust `certs/eh-study-root.crt` from the server. Open `https://192.168.1.23:8443` using your server’s IP and sign in as **study** with your password.
-
-Do not forward this port to the internet. Share only the public `.crt` file. `docker compose down` keeps the certificate authority; adding `-v` deletes it and requires trusting a new one.
 
 ## Terminal
 
@@ -79,6 +72,6 @@ Both apps default to `data/` in this repository. Git ignores that directory, so 
 For the terminal and non-Docker browser app, close both apps and edit [eh-study.json](eh-study.json):
 
 - `data_dir` sets the library folder. Use an absolute path or a path relative to the config file.
-- Set `use_native_storage` to `true` to ignore `data_dir` and use the previous per-user location: `$XDG_DATA_HOME/eh-study` (or `~/.local/share/eh-study` if unset or relative), or `%LOCALAPPDATA%\eh-study` on Windows.
+- Set `use_native_storage` to `true` to ignore `data_dir` and use `$XDG_DATA_HOME/eh-study` (or `~/.local/share/eh-study` if unset or relative), or `%LOCALAPPDATA%\eh-study` on Windows.
 
 Changing the setting does not move existing notes. To use a separate config without editing the tracked file, set `EH_STUDY_CONFIG` to its path.

@@ -1,3 +1,16 @@
+# scripts/first_run.sh writes .env and starts this stack. On a multi-interface
+# server, select the home interface with EH_STUDY_LAN_IP=192.168.1.23 ./scripts/first_run.sh.
+# To configure manually, put these in .env (keep the single quotes around the hash):
+#   EH_STUDY_LAN_IP=192.168.1.23
+#   EH_STUDY_PASSWORD_HASH='output of docker run --rm -it caddy:2.11-alpine caddy hash-password --algorithm argon2id'
+# Without these settings, docker compose up --build serves only https://127.0.0.1:8443.
+# Trust certs/eh-study-root.crt on clients that require a trusted CA. Keep lan-tls
+# private; docker compose down preserves it, while down -v deletes it.
+#
+# Outside Docker: bun run web (loopback only, EH_STUDY_WEB_PORT defaults to 4317)
+# or cargo run --locked (terminal). Both read eh-study.json or EH_STUDY_CONFIG.
+# data_dir is absolute or relative to the JSON file; use_native_storage: true
+# selects the per-user XDG/LOCALAPPDATA location instead. Compose uses the mount below.
 services:
   web:
     build: .
