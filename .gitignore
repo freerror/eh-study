@@ -1,3 +1,6 @@
 /target/
 /node_modules/
 /.issues/
+.env
+.env.*
+!.env.example
