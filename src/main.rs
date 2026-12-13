@@ -18,7 +18,7 @@ fn main() -> io::Result<()> {
         ));
     }
 
-    let mut app = App::new(MarkdownStore::for_current_user()?);
+    let mut app = App::new(MarkdownStore::configured()?);
     // try_init installs Ratatui's panic hook. Restore on ordinary errors too.
     let result = ratatui::try_init().and_then(|terminal| run(terminal, &mut app));
     let restored = ratatui::try_restore();

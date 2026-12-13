@@ -1,5 +1,5 @@
 import {afterAll, beforeAll, expect, test} from "bun:test";
-import {mkdtemp, readdir, readFile, rm} from "node:fs/promises";
+import {mkdtemp, readdir, readFile, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {chromium} from "playwright";
@@ -8,8 +8,10 @@ let root, server, browser, url;
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "eh-study-browser-"));
+  const config = join(root, "eh-study.json");
+  await writeFile(config, JSON.stringify({data_dir: "data", use_native_storage: true}));
   server = Bun.spawn([process.execPath, "web/server.js"], {
-    env: {...process.env, EH_STUDY_WEB_PORT: "0", XDG_DATA_HOME: root, LOCALAPPDATA: root},
+    env: {...process.env, EH_STUDY_WEB_PORT: "0", EH_STUDY_CONFIG: config, XDG_DATA_HOME: root, LOCALAPPDATA: root},
     stdout: "pipe", stderr: "inherit",
   });
   const reader = server.stdout.getReader();

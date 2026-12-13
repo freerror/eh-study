@@ -34,6 +34,40 @@ fn basename(stored: &StoredTarget) -> &str {
 }
 
 #[test]
+fn local_storage_resolves_relative_to_config_and_accepts_absolute_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let config = temp.path().join("eh-study.json");
+    let absolute = temp.path().join("elsewhere");
+    for dir in [Path::new("data"), &absolute] {
+        let settings = serde_json::json!({"data_dir": dir, "use_native_storage": false});
+        fs::write(&config, settings.to_string()).unwrap();
+        let store = MarkdownStore::from_config(&config).unwrap();
+        assert_eq!(store.root(), temp.path().join(dir));
+        let target = StudyTarget::new("Local notes").unwrap();
+        store.new_target(&target).save(&target).unwrap();
+        assert_eq!(store.target_names().unwrap().len(), 1);
+    }
+}
+
+#[test]
+fn missing_or_invalid_storage_config_reports_the_file_instead_of_switching_libraries() {
+    let temp = tempfile::tempdir().unwrap();
+    let config = temp.path().join("eh-study.json");
+    let err = MarkdownStore::from_config(&config).unwrap_err();
+    assert_eq!(err.kind(), io::ErrorKind::NotFound);
+    for text in [
+        "not JSON",
+        r#"{"data_dir":"data","use_native_storage":"false"}"#,
+        r#"{"data_dir":" ","use_native_storage":false}"#,
+    ] {
+        fs::write(&config, text).unwrap();
+        let err = MarkdownStore::from_config(&config).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+        assert!(err.to_string().contains("eh-study.json"));
+    }
+}
+
+#[test]
 fn independent_creation_and_first_save_names_stay_stable_after_reopen() {
     let temp = tempfile::tempdir().unwrap();
     let store = MarkdownStore::new(temp.path());

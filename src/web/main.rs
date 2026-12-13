@@ -103,7 +103,7 @@ fn open(store: &MarkdownStore, name: &str, change: Option<(String, Action)>) -> 
 fn main() -> io::Result<()> {
     let request = serde_json::from_reader(io::stdin().lock())
         .map_err(|_| Failure(400, "Invalid study request.".into()));
-    let result = request.and_then(|request| handle(&MarkdownStore::for_current_user()?, request));
+    let result = request.and_then(|request| handle(&MarkdownStore::configured()?, request));
     let envelope = match result {
         Ok(data) => json!({ "status": 200, "data": data }),
         Err(Failure(status, error)) => json!({ "status": status, "data": { "error": error } }),

@@ -36,4 +36,11 @@ Use `↑` / `↓` (or `k` / `j`) to move between items and `Page Up` / `Page Dow
 
 ## Where your work goes
 
-Progress is autosaved as local Markdown. Reopen the same topic in either app to pick up where you left off. Use one app at a time when editing a target; the two apps do not coordinate simultaneous writes. Files live in `~/.local/share/eh-study` by default, or in `$XDG_DATA_HOME/eh-study` if set to an absolute path. On Windows, look in `%LOCALAPPDATA%\eh-study`.
+Progress is autosaved as local Markdown. Reopen the same topic in either app to pick up where you left off. Use one app at a time when editing a target; the two apps do not coordinate simultaneous writes.
+
+Both apps default to `data/` in this repository. Git ignores that directory, so back it up separately. To change libraries, close both apps and edit [eh-study.json](eh-study.json):
+
+- `data_dir` sets the library folder. Use an absolute path or a path relative to the config file.
+- Set `use_native_storage` to `true` to ignore `data_dir` and use the previous per-user location: `$XDG_DATA_HOME/eh-study` (or `~/.local/share/eh-study` if unset or relative), or `%LOCALAPPDATA%\eh-study` on Windows.
+
+Changing the setting does not move existing notes. To use a separate config without editing the tracked file, set `EH_STUDY_CONFIG` to its path.

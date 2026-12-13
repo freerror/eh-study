@@ -6,7 +6,7 @@ mod markdown;
 mod naming;
 
 use std::{
-    fs,
+    env, fs,
     io::{self, Write},
     path::{Path, PathBuf},
     time::SystemTime,
@@ -34,6 +34,34 @@ pub struct MarkdownStore {
 impl MarkdownStore {
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self { root: root.into() }
+    }
+
+    /// Both frontends use the checkout's config regardless of the launch directory.
+    pub fn configured() -> io::Result<Self> {
+        let path = env::var_os("EH_STUDY_CONFIG")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("eh-study.json"));
+        Self::from_config(&path)
+    }
+
+    fn from_config(path: &Path) -> io::Result<Self> {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Config {
+            data_dir: String,
+            use_native_storage: bool,
+        }
+
+        let bytes = fs::read(path).map_err(|err| at(path, err))?;
+        let config: Config =
+            serde_json::from_slice(&bytes).map_err(|err| at(path, invalid(err)))?;
+        if config.use_native_storage {
+            return Self::for_current_user();
+        }
+        if config.data_dir.trim().is_empty() {
+            return Err(at(path, invalid("data_dir cannot be empty")));
+        }
+        Ok(Self::new(path.with_file_name(config.data_dir)))
     }
 
     /// Use a per-user data location, never fall back to the working directory.
