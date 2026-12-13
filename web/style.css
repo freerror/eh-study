@@ -108,6 +108,8 @@ kbd { background: #242424; color: #d4d4d4; padding: .05rem .32rem; border: 1px s
 .phase-chip { background: var(--wash); color: var(--mode); }
 .study-panel-head p { margin-top: .35rem; }
 .study-tools { margin-top: .85rem; }
+.study-tools button[aria-pressed="true"] { background: var(--wash); border-color: var(--mode); color: var(--mode); }
+.insight-label { display: block; color: #d7b8ff; font-size: .82rem; overflow-wrap: anywhere; }
 .next { margin-left: auto; }
 .panel-body { padding: clamp(.75rem, 3vw, 1.4rem); }
 .key-guide { margin-top: 1rem; font: .76rem/1.65 var(--mono); color: var(--muted); white-space: pre-wrap; }

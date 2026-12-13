@@ -115,13 +115,10 @@ fn reviewed_target() -> StudyTarget {
     target
         .set_entry(
             edited,
-            vec![EntryBullet {
-                text: "Answer bullet".into(),
-                children: vec![EntryBullet {
-                    text: "Detail".into(),
-                    children: vec![],
-                }],
-            }],
+            vec![EntryBullet::new(
+                "Answer bullet",
+                vec![EntryBullet::new("Detail", vec![])],
+            )],
         )
         .unwrap();
     for (recall, rating, notes) in [

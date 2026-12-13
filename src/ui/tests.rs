@@ -149,19 +149,16 @@ fn narrow_outline_pages_through_long_nested_items_and_keeps_controls_visible() {
         .unwrap();
     target.add_question("Second prompt").unwrap();
     target.begin_reading().unwrap();
-    let mut long = EntryBullet {
-        text: format!(
+    let mut long = EntryBullet::new(
+        format!(
             "### Deeper {} {} Finalword",
             "encyclopedic".repeat(10),
             "界".repeat(13)
         ),
-        children: vec![],
-    };
+        vec![],
+    );
     for depth in (1..=4).rev() {
-        long = EntryBullet {
-            text: format!("Level {depth}"),
-            children: vec![long],
-        };
+        long = EntryBullet::new(format!("Level {depth}"), vec![long]);
     }
     target.set_entry(first, vec![long]).unwrap();
     let mut study = StudyScreen::new(target);

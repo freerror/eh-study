@@ -32,6 +32,8 @@ When creating a target, add optional **Source notes** such as an author, URL, or
 
 Click **Survey**, **Read**, **Recite**, or **Review** to change modes. The toolbar shows shortcuts for inline question and bullet editing. In Review, press `1`–`5` to rate your recall, then choose **Finish session** to move on to a fresh recall session. Use `↑` / `↓` or `j` / `k` to select an item, `←` / `→` or `h` / `l` to change modes, `m` then `1`–`4` to jump to a mode, and `Esc` to cancel a draft or return to the library. Review notes autosave as you type. `Tab` moves between browser controls.
 
+In **Recite**, select a bullet and press `p` or click **Personal insight** to mark or unmark your own idea. It stays labeled in Review and in the session Markdown. The similarity score skips only marked bullets, not their unmarked children.
+
 ### Home network access
 
 To share one library on your home network, set up a password on the Docker host:
@@ -59,7 +61,7 @@ cargo run --locked
 1. **Pick a topic.** Press `n`, type a title, and press `Enter`. Add optional source notes, then press `Esc` to continue (or skip). To resume an existing topic, select it and press `Enter`. Press `i` in any mode to view source notes, `e` to edit them, and `Esc` to return.
 2. **Survey.** Press `a` to add a question after the selection, `e` to edit it, or `d` to delete it. Press `r` when you’re ready to read.
 3. **Read.** Press `a` on a question to add its first bullet, or on a bullet to add a sibling. On a bullet, press `n` to add a child, `e` to edit, or `d` to delete it and its children. Press `s` when you’re ready to recall.
-4. **Recite.** Your reading notes are hidden. Use the same bullet shortcuts as in Reading. Press `f` outside the editor to finish.
+4. **Recite.** Your reading notes are hidden. Use the same bullet shortcuts as in Reading. Press `p` on a bullet to toggle **Personal insight**. Review labels these ideas and excludes them from similarity scoring. Press `f` outside the editor to finish.
 5. **Review.** Compare your notes with what you recalled, rate yourself with `1`–`5` (5 means satisfied), and press `n` to jot down anything you missed. Press `Esc` to save the notes, then `s` to finish the session and open a fresh one.
 
 While typing, press `Esc` or `Ctrl+S` to save. `Enter` also saves single-line fields, but inserts a newline in source and review notes. `Ctrl+G` cancels single-line drafts; both kinds of notes autosave as you type.

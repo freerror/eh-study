@@ -60,10 +60,7 @@ fn questions_keep_ids_and_nested_bullets_keep_order() {
 
     target.begin_reading().unwrap();
     let entries = vec![
-        EntryBullet {
-            text: "Second alphabetically".into(),
-            children: vec![bullet("Z"), bullet("A")],
-        },
+        EntryBullet::new("Second alphabetically", vec![bullet("Z"), bullet("A")]),
         bullet("First alphabetically"),
     ];
     target.set_entry(first, entries.clone()).unwrap();
@@ -154,8 +151,5 @@ fn ratings_accept_only_one_through_five() {
 }
 
 fn bullet(text: &str) -> EntryBullet {
-    EntryBullet {
-        text: text.into(),
-        children: Vec::new(),
-    }
+    EntryBullet::new(text, vec![])
 }

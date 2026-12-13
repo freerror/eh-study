@@ -13,6 +13,7 @@ pub(super) struct Item<'a> {
     pub location: Location,
     pub number: usize,
     pub text: &'a str,
+    pub insight: bool,
 }
 
 pub(super) fn items(target: &StudyTarget) -> Vec<Item<'_>> {
@@ -32,6 +33,7 @@ pub(super) fn items(target: &StudyTarget) -> Vec<Item<'_>> {
             location: location.clone(),
             number: index + 1,
             text: &question.prompt,
+            insight: false,
         });
         match target.phase() {
             Phase::Reading => bullets(&mut items, &question.entry, location),
@@ -58,6 +60,7 @@ pub(super) fn recall_items<'a>(
             location,
             number: 0,
             text: &answer.recall,
+            insight: false,
         });
     } else {
         bullets(items, answer.recall_bullets(), location);
@@ -75,6 +78,7 @@ pub(super) fn bullets<'a>(
             location: location.clone(),
             number: 0,
             text: &bullet.text,
+            insight: bullet.insight,
         });
         bullets(items, &bullet.children, location.clone());
         location.path.pop();

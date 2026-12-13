@@ -86,7 +86,7 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
             "s: start reciting | a: add bullet | n: child | d: delete | e: edit bullet"
         }
         Phase::Reciting => {
-            "f: finish reciting | a: add bullet | n: child | d: delete | e: edit bullet"
+            "f: finish reciting | a: add bullet | n: child | p: insight | d: delete | e: edit bullet"
         }
         Phase::Reviewing => return review::render(frame, study, status),
     };
@@ -282,7 +282,15 @@ fn item_lines(item: &Item<'_>, width: u16) -> Vec<Line<'static>> {
     let mut out = Vec::new();
     for logical in item.text.split('\n') {
         let (text, level) = markdown_heading(logical);
+        let labelled;
+        let text = if first && item.insight {
+            labelled = format!("[Personal insight] {text}");
+            &labelled
+        } else {
+            text
+        };
         let style = match (item.number, level) {
+            _ if item.insight => HEADING,
             (1.., _) | (_, 1..=2) => HEADING,
             (_, 3..) => Style::new().add_modifier(Modifier::BOLD),
             _ => Style::new(),

@@ -173,6 +173,51 @@ async function checkMarkdown() {
   expect(recalls.join("\n")).toContain("Revisit units.");
 }
 
+test("personal insights stay with their recall bullet and do not lower similarity", async () => {
+  const page = await browser.newPage({viewport: {width: 375, height: 812}});
+  const toggle = page.getByRole("button", {name: "Personal insight", exact: true});
+  try {
+    await newTarget(page, "Insight test");
+    await addQuestion(page, "What flows?");
+    await page.keyboard.press("r");
+    await mode(page, "Read");
+    await addBullet(page, "a", "Charge");
+    expect(await toggle.count()).toBe(0);
+    await page.keyboard.press("s");
+    await mode(page, "Recite");
+    expect(await toggle.isDisabled()).toBe(true);
+    await addBullet(page, "a", "Charge");
+    await addBullet(page, "n", "My analogy");
+    await page.keyboard.press("p");
+    await waitSaved(page);
+    expect(await toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(await page.locator('.outline-row[aria-pressed="true"] .insight-label').innerText()).toBe("Personal insight");
+    await toggle.click();
+    await waitSaved(page);
+    expect(await page.locator(".insight-label").count()).toBe(0);
+    await toggle.click();
+    await waitSaved(page);
+    await page.keyboard.press("e");
+    const editor = page.getByRole("textbox", {name: "Edit bullet"});
+    expect(await editor.inputValue()).toBe("My analogy");
+    await fill(page, "Edit bullet", "Like water");
+    await page.keyboard.press("f");
+    await mode(page, "Review");
+    await page.reload();
+    await mode(page, "Review");
+    expect(await page.locator(".insight-label").count()).toBe(1);
+    const insight = page.locator(".answer-card .bullet-text").filter({hasText: "Like water"});
+    expect(await insight.locator(".insight-label").innerText()).toBe("Personal insight");
+    expect(await page.getByText("High (100%)").count()).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await page.getByRole("button", {name: "Finish session"}).click();
+    await mode(page, "Recite");
+    expect(await page.locator(".insight-label").count()).toBe(0);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
+
 test("source notes are optional Markdown, available separately in every phase", async () => {
   const page = await browser.newPage({viewport: {width: 375, height: 812}});
   const field = page.getByRole("textbox", {name: "Source notes (optional)"});
@@ -249,6 +294,9 @@ test("reciting never sends reading answers to the browser", async () => {
   await change({type: "mode", phase: "reading"});
   await change({type: "insert_bullet", index: 0, path: [0], text: "Reading only"});
   expect(view.questions[0].entry[0].text).toBe("Reading only");
+  const invalid = await api({kind: "change", name: view.name, revision: view.revision,
+    action: {type: "toggle_insight", index: 0, path: [0]}});
+  expect(invalid.status).toBe(422);
   await change({type: "start"});
   expect(view.questions[0]).toEqual({index: 0, prompt: "What is the detail?", recall: []});
 });

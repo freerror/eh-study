@@ -1,5 +1,5 @@
 import {button, el, modes, pad, studyText} from "./dom.js";
-import {editableOutline, survey} from "./outline.js";
+import {bulletAt, editableOutline, survey} from "./outline.js";
 import {review} from "./review.js";
 
 const guidance = {
@@ -96,7 +96,7 @@ export function workspace(state, ui) {
         el("header", {class: "study-panel-head"},
           el("div", {class: "heading-group"}, el("h2", {id: "phase-title"}, mode.name),
             progress ? el("span", {class: "chip phase-chip"}, `Session ${target.session}`) : null),
-          el("p", {class: "muted"}, guidance[mode.id]), toolbar(state, ui),
+          el("p", {class: "muted"}, guidance[mode.id]), toolbar(state, question, ui),
         ),
         el("div", {class: "panel-body"}, body(state, question, ui)),
       ),
@@ -132,7 +132,7 @@ function railRow(question, position, {state, ui}) {
     }));
 }
 
-function toolbar(state, ui) {
+function toolbar(state, question, ui) {
   const phase = state.target.phase;
   const selected = !!state.selection;
   const bullet = !!state.selection?.path.length;
@@ -142,6 +142,10 @@ function toolbar(state, ui) {
     surveyMode || outlines ? shortcut(surveyMode ? "Add question" : "Add bullet", "A", () => ui.edit("add"), {disabled: outlines && !selected, "data-focus": "add"}) : null,
     outlines ? shortcut("Add child", "N", () => ui.edit("child"), {disabled: !bullet, "data-focus": "child"}) : null,
     surveyMode || outlines ? shortcut("Edit", "E", () => ui.edit("replace"), {disabled: surveyMode ? !selected : !bullet, "data-focus": "edit"}) : null,
+    phase === "reciting" ? shortcut("Personal insight", "P", ui.toggleInsight, {
+      disabled: !bullet, "data-focus": "insight", "aria-pressed": String(bullet && bulletAt(question, state.selection.path).insight),
+      title: "Mark or unmark your own idea. This bullet is excluded from recall similarity.",
+    }) : null,
     surveyMode || outlines ? shortcut("Delete", "D", ui.remove, {class: "delete", disabled: surveyMode ? !selected : !bullet, "data-focus": "delete"}) : null,
   ];
   return el("div", {class: "toolbar study-tools"}, editing, next(phase, ui));

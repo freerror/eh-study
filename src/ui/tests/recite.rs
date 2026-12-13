@@ -15,13 +15,7 @@ fn reading_target() -> StudyTarget {
     target
         .set_entry(
             first,
-            vec![EntryBullet {
-                text: PRIVATE_ENTRY.into(),
-                children: vec![EntryBullet {
-                    text: PRIVATE_CHILD.into(),
-                    children: vec![],
-                }],
-            }],
+            vec![branch(PRIVATE_ENTRY, vec![leaf(PRIVATE_CHILD)])],
         )
         .unwrap();
     target
@@ -131,6 +125,32 @@ fn assert_in_order(text: &str, parts: &[&str]) {
 }
 
 #[test]
+fn personal_insight_toggles_on_one_recall_bullet_and_survives_edits_and_review() {
+    let mut study = StudyScreen::new(reading_target());
+    let mut terminal = Terminal::new(TestBackend::new(90, 25)).unwrap();
+    study.key(key(KeyCode::Down));
+    assert!(!study.key(ch('p'))); // Reading bullets cannot be marked.
+    assert!(study.key(ch('s')));
+    assert!(!study.key(ch('p'))); // Neither can question prompts.
+    assert!(draw_study(&mut terminal, &mut study).contains("p: insight"));
+    submit_study(&mut study, 'a', PRIVATE_ENTRY);
+    submit_study(&mut study, 'n', "My idea");
+    assert!(study.key(ch('p')));
+    assert!(draw_study(&mut terminal, &mut study).contains("[Personal insight] My idea"));
+    assert!(study.key(ch('p')));
+    assert!(!draw_study(&mut terminal, &mut study).contains("[Personal insight]"));
+    assert!(study.key(ch('p')));
+    submit_study(&mut study, 'e', " expanded");
+    submit_study(&mut study, 'n', PRIVATE_CHILD);
+    assert!(study.key(ch('f')));
+    let text = draw_study(&mut terminal, &mut study);
+    assert_eq!(text.matches("[Personal insight]").count(), 1);
+    assert!(text.contains("[Personal insight] My idea expanded"));
+    assert!(text.contains("High (100%)")); // The unmarked child still counts.
+    assert!(!study.key(ch('p')));
+}
+
+#[test]
 fn legacy_recall_can_take_a_child_without_reinterpreting_prose_or_losing_review() {
     let mut target = reading_target();
     let id = target.questions()[0].id;
@@ -146,6 +166,18 @@ fn legacy_recall_can_take_a_child_without_reinterpreting_prose_or_losing_review(
     target.switch_mode(Phase::Reciting).unwrap();
     let mut study = StudyScreen::new(target);
     study.key(key(KeyCode::Down));
+    assert!(study.key(ch('p')));
+    let marked = study.target.sessions()[0].answer(id).unwrap();
+    assert!(marked.recall_bullets()[0].insight);
+    assert_eq!(marked.recall_bullets()[0].text, prose);
+    assert_eq!(
+        eh_study::outline::outline_similarity(
+            &study.target.questions()[0].entry,
+            marked.recall_bullets()
+        ),
+        None
+    );
+    assert!(study.key(ch('p')));
     submit_study(&mut study, 'n', "new child");
     let answer = study.target.sessions()[0].answer(id).unwrap();
     assert_eq!(
@@ -200,10 +232,7 @@ fn leaf(text: &str) -> EntryBullet {
 }
 
 fn branch(text: &str, children: Vec<EntryBullet>) -> EntryBullet {
-    EntryBullet {
-        text: text.into(),
-        children,
-    }
+    EntryBullet::new(text, children)
 }
 
 #[test]

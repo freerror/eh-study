@@ -40,6 +40,10 @@ pub enum Action {
         index: usize,
         path: Vec<usize>,
     },
+    ToggleInsight {
+        index: usize,
+        path: Vec<usize>,
+    },
     Rate {
         index: usize,
         value: i32,
@@ -76,6 +80,9 @@ impl Action {
             }
             Self::DeleteBullet { index, path } => {
                 bullet(target, (index, &path), BulletEdit::Delete)
+            }
+            Self::ToggleInsight { index, path } => {
+                bullet(target, (index, &path), BulletEdit::ToggleInsight)
             }
             Self::Rate { index, value } => update_review(target, index, |review| {
                 review.rating = Some(model(Rating::try_from(value))?);

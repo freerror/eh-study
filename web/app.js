@@ -205,6 +205,12 @@ function bulletDraft(intent, {question, selection}) {
   return {action: {type: "insert_bullet", index, path: next}, row: {index, path: next}, label: "New bullet", text: ""};
 }
 
+function toggleInsight() {
+  if (state.target.phase !== "reciting" || !state.selection?.path.length) return;
+  const {index, path} = state.selection;
+  return change({type: "toggle_insight", index, path});
+}
+
 function remove() {
   if (busy || !canLeave() || !state.selection) return;
   const {index, path} = state.selection;
@@ -290,7 +296,7 @@ async function persistNote(note) {
 }
 
 const ui = {
-  library: libraryPage, open, create, step, select, save, cancel, edit, editSource, remove, change, mode, stepMode, toggleModePicker, note, flushNotes,
+  library: libraryPage, open, create, step, select, save, cancel, edit, editSource, toggleInsight, remove, change, mode, stepMode, toggleModePicker, note, flushNotes,
   openSelected: () => state.targets[state.libraryIndex] && open(state.targets[state.libraryIndex].name),
   rate: value => state.selection && change({type: "rate", index: state.selection.index, value}),
 };

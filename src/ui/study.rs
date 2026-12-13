@@ -1,14 +1,17 @@
 mod edits;
 
 use crossterm::event::{KeyCode, KeyEvent};
-use eh_study::{Phase, StudyTarget};
+use eh_study::{
+    Phase, StudyTarget,
+    outline::{BulletEdit, edit_bullet},
+};
 
 pub(super) use self::edits::Edit;
 
 use super::{
     draft::{Draft, DraftEvent, save_key},
     navigation,
-    outline::{Viewport, items},
+    outline::{Location, Viewport, items},
     review::ReviewScreen,
 };
 
@@ -136,6 +139,7 @@ impl StudyScreen {
             KeyCode::PageUp => self.view.page(-1),
             KeyCode::PageDown => self.view.page(1),
             KeyCode::Char('d') => return self.delete_selected(),
+            KeyCode::Char('p') if phase == Phase::Reciting => return self.toggle_insight(),
             KeyCode::Char('f') if phase == Phase::Reciting => return self.finish_recite(),
             KeyCode::Char('s') if phase == Phase::Reading => {
                 return self.start_recite();
@@ -218,12 +222,28 @@ impl StudyScreen {
         self.notice.is_none()
     }
 
+    fn selected_location(&self) -> Option<Location> {
+        items(&self.target)
+            .get(self.view.selected)
+            .map(|item| item.location.clone())
+    }
+
+    fn toggle_insight(&mut self) -> bool {
+        let Some(location) = self.selected_location() else {
+            return false;
+        };
+        self.notice = edit_bullet(
+            &mut self.target,
+            (location.question, &location.path),
+            BulletEdit::ToggleInsight,
+        )
+        .err();
+        self.notice.is_none()
+    }
+
     fn delete_selected(&mut self) -> bool {
         let row = self.view.selected;
-        let Some(location) = items(&self.target)
-            .get(row)
-            .map(|item| item.location.clone())
-        else {
+        let Some(location) = self.selected_location() else {
             return false;
         };
         self.notice = edits::delete(&mut self.target, &location).err();

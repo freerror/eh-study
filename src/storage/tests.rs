@@ -133,10 +133,38 @@ fn catalog_lists_only_target_directories_by_newest_timestamp() {
 }
 
 fn bullet(text: &str, children: Vec<EntryBullet>) -> EntryBullet {
-    EntryBullet {
-        text: text.into(),
-        children,
-    }
+    EntryBullet::new(text, children)
+}
+
+#[test]
+fn insight_marker_is_distinct_from_literal_markdown_and_survives_new_sessions() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = MarkdownStore::new(temp.path());
+    let mut target = StudyTarget::new("Topic").unwrap();
+    let id = target.add_question("Why?").unwrap();
+    target.begin_reading().unwrap();
+    let literal = bullet("**Personal insight:** ordinary text", vec![]);
+    target.set_entry(id, vec![literal.clone()]).unwrap();
+    target.start_recite().unwrap();
+    let mut insight = bullet("My idea\nwith \\ and 界", vec![bullet("Detail", vec![])]);
+    insight.insight = true;
+    target
+        .set_recall_outline(id, vec![literal, insight])
+        .unwrap();
+    let mut stored = store.new_target(&target);
+    stored.save(&target).unwrap();
+    let session = fs::read_to_string(&stored.sessions[0]).unwrap();
+    assert!(
+        session.contains("- **Personal insight:** ordinary text\n* **Personal insight:** My idea")
+    );
+    assert_eq!(store.open_target(basename(&stored)).unwrap().1, target);
+    target.end_recite().unwrap();
+    target.start_recite().unwrap();
+    stored.save(&target).unwrap();
+    let reopened = store.open_target(basename(&stored)).unwrap().1;
+    assert_eq!(reopened, target);
+    let next = reopened.sessions()[1].answer(id).unwrap();
+    assert!(next.recall_bullets().is_empty());
 }
 
 #[test]

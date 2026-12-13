@@ -55,6 +55,7 @@ function studyKey(key, {state, ui}) {
   const edit = {a: () => ui.edit("add"), e: () => ui.edit("replace"), d: ui.remove, n: () => ui.edit("child")};
   if (phase === "survey" && key === "r") return () => ui.mode("reading");
   if (phase === "reading" && key === "s") return () => ui.change({type: "start"});
+  if (phase === "reciting" && key === "p") return ui.toggleInsight;
   if (phase === "reciting" && key === "f") return () => ui.change({type: "finish"});
   return edit[key];
 }

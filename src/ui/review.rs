@@ -95,10 +95,7 @@ mod tests {
 
     #[test]
     fn advisory_requires_words_on_both_sides() {
-        let entry = [EntryBullet {
-            text: "word".into(),
-            children: vec![],
-        }];
+        let entry = [EntryBullet::new("word", vec![])];
         assert_eq!(similarity(&[], ""), None);
         assert_eq!(similarity(&[], "word"), None);
         assert_eq!(similarity(&entry, " \n!"), None);
@@ -106,13 +103,10 @@ mod tests {
 
     #[test]
     fn advisory_compares_distinct_words_across_nested_bullets() {
-        let entry = [EntryBullet {
-            text: "# Charge, charge".into(),
-            children: vec![EntryBullet {
-                text: "CURRENT".into(),
-                children: vec![],
-            }],
-        }];
+        let entry = [EntryBullet::new(
+            "# Charge, charge",
+            vec![EntryBullet::new("CURRENT", vec![])],
+        )];
         assert_eq!(similarity(&entry, "current charge!"), Some(100));
         assert_eq!(similarity(&entry, "charge voltage"), Some(33));
         assert_eq!(similarity(&entry, "resistance"), Some(0));

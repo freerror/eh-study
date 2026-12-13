@@ -11,13 +11,10 @@ fn review_shows_one_question_with_dimmed_entry_above_recall_and_one_advisory() {
     target
         .set_entry(
             first,
-            vec![EntryBullet {
-                text: "# Electric charge".into(),
-                children: vec![EntryBullet {
-                    text: "Nested detail".into(),
-                    children: vec![],
-                }],
-            }],
+            vec![EntryBullet::new(
+                "# Electric charge",
+                vec![EntryBullet::new("Nested detail", vec![])],
+            )],
         )
         .unwrap();
     target.start_recite().unwrap();
@@ -85,10 +82,7 @@ fn paging_long_review_never_moves_to_another_question() {
     target
         .set_entry(
             first,
-            vec![EntryBullet {
-                text: "paragraph ".repeat(60),
-                children: vec![],
-            }],
+            vec![EntryBullet::new("paragraph ".repeat(60), vec![])],
         )
         .unwrap();
     target.start_recite().unwrap();

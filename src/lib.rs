@@ -31,6 +31,22 @@ pub enum Phase {
 pub struct EntryBullet {
     pub text: String,
     pub children: Vec<EntryBullet>,
+    /// Only this recall bullet is an insight, not its children.
+    pub insight: bool,
+}
+
+impl EntryBullet {
+    pub fn new(text: impl Into<String>, children: Vec<Self>) -> Self {
+        Self {
+            text: text.into(),
+            children,
+            insight: false,
+        }
+    }
+
+    fn has_insight(&self) -> bool {
+        self.insight || self.children.iter().any(Self::has_insight)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -45,6 +61,7 @@ pub enum StudyError {
     EmptyTitle,
     EmptyQuestion,
     NoQuestions,
+    InsightInEntry,
     UnknownQuestion(QuestionId),
     WrongPhase {
         actual: Phase,
@@ -58,6 +75,7 @@ impl fmt::Display for StudyError {
             Self::EmptyTitle => f.write_str("study target title must not be blank"),
             Self::EmptyQuestion => f.write_str("question prompt must not be blank"),
             Self::NoQuestions => f.write_str("add at least one question before reading"),
+            Self::InsightInEntry => f.write_str("only recall bullets can be personal insights"),
             Self::UnknownQuestion(id) => write!(f, "unknown question {id:?}"),
             Self::WrongPhase { actual, allowed } => {
                 write!(
@@ -240,6 +258,9 @@ impl StudyTarget {
     /// Replace a question's entry without changing the caller's bullet order.
     pub fn set_entry(&mut self, id: QuestionId, entry: Vec<EntryBullet>) -> Result<(), StudyError> {
         self.require_phase(&[Phase::Reading])?;
+        if entry.iter().any(EntryBullet::has_insight) {
+            return Err(StudyError::InsightInEntry);
+        }
         self.questions
             .iter_mut()
             .find(|question| question.id == id)

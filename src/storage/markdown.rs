@@ -9,6 +9,8 @@ use crate::{
 };
 
 const PAUSED_READING: &str = "Active mode: Reading";
+// A distinct Markdown list marker keeps legacy `- **Personal insight:** …` literal.
+const INSIGHT: &str = "* **Personal insight:** ";
 
 pub(super) fn encode_entry(target: &StudyTarget, paused: bool) -> String {
     let phase = if target.phase == Phase::Survey {
@@ -39,7 +41,8 @@ pub(super) fn encode_entry(target: &StudyTarget, paused: bool) -> String {
 
 fn encode_bullets(out: &mut String, bullets: &[EntryBullet], indent: usize) {
     for bullet in bullets {
-        writeln!(out, "{:indent$}- {}", "", escape(&bullet.text)).unwrap();
+        let marker = if bullet.insight { INSIGHT } else { "- " };
+        writeln!(out, "{:indent$}{marker}{}", "", escape(&bullet.text)).unwrap();
         encode_bullets(out, &bullet.children, indent + 2);
     }
 }
@@ -95,11 +98,11 @@ fn decode_question(lines: &mut Document<'_>, index: usize) -> io::Result<Questio
         Some(id) => decode_question_id(id)?,
         None => QuestionId(index),
     };
-    Ok(Question {
-        id,
-        prompt,
-        entry: decode_bullets(lines)?,
-    })
+    let entry = decode_bullets(lines)?;
+    if entry.iter().any(EntryBullet::has_insight) {
+        return Err(invalid(StudyError::InsightInEntry));
+    }
+    Ok(Question { id, prompt, entry })
 }
 
 fn decode_prompt(text: &str) -> io::Result<String> {
@@ -123,7 +126,11 @@ fn decode_bullets(lines: &mut Document<'_>) -> io::Result<Vec<EntryBullet>> {
     let mut stack: Vec<EntryBullet> = Vec::new();
     while let Some(line) = lines.peek() {
         let trimmed = line.trim_start_matches(' ');
-        let Some(text) = trimmed.strip_prefix("- ") else {
+        let (text, insight) = if let Some(text) = trimmed.strip_prefix("- ") {
+            (text, false)
+        } else if let Some(text) = trimmed.strip_prefix(INSIGHT) {
+            (text, true)
+        } else {
             break;
         };
         let indent = line.len() - trimmed.len();
@@ -134,6 +141,7 @@ fn decode_bullets(lines: &mut Document<'_>) -> io::Result<Vec<EntryBullet>> {
         stack.push(EntryBullet {
             text: unescape(text)?,
             children: Vec::new(),
+            insight,
         });
         lines.0.next();
     }

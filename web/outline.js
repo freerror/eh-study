@@ -72,6 +72,7 @@ function listOutline(bullets, parent, editing) {
     const bullet = bullets[position];
     if (!bullet) break;
     const content = bulletContent(bullet, row, {editing, replaces: here && draft.action.type === "edit_bullet"});
+    if (bullet.insight) content.prepend(el("strong", {class: "insight-label"}, "Personal insight"));
     const children = listOutline(bullet.children, row, editing);
     list.append(el("li", {}, content, children.childElementCount ? children : null));
   }

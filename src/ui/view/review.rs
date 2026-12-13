@@ -1,4 +1,7 @@
-use eh_study::{EntryBullet, Question, Rating, ReciteAnswer, outline::similarity};
+use eh_study::{
+    Question, Rating, ReciteAnswer,
+    outline::{outline_similarity, recall_outline},
+};
 use ratatui::{
     Frame,
     style::{Color, Modifier},
@@ -11,7 +14,7 @@ use super::{
     draw_single, item_lines, study_header,
 };
 use crate::ui::{
-    outline::{Item, Location, bullets, recall_items},
+    outline::{Item, Location, bullets},
     review::ReviewScreen,
     study::StudyScreen,
     text::{input_lines, lines, markdown_heading},
@@ -104,6 +107,7 @@ fn review_row(
             location: location.clone(),
             number: review.selected + 1,
             text: &question.prompt,
+            insight: false,
         },
         width,
     );
@@ -126,19 +130,19 @@ fn review_row(
         }));
     }
     section(&mut body, "Recited answer:", width, spacious);
+    let outline = recall_outline(answer);
     let mut recall = Vec::new();
-    recall_items(&mut recall, answer, location);
-    let recall_text = recall
+    bullets(&mut recall, &outline, location);
+    if recall
         .iter()
-        .map(|item| item.text)
-        .collect::<Vec<_>>()
-        .join("\n");
-    if recall_text.trim().is_empty() {
+        .all(|item| item.text.trim().is_empty() && !item.insight)
+    {
         body.extend(lines("(none)", width));
     } else {
         body.extend(recall.iter().flat_map(|item| item_lines(item, width)));
     }
-    body.extend(advisory_lines(&question.entry, &recall_text, width));
+    let score = outline_similarity(&question.entry, &outline);
+    body.extend(advisory_lines(score, width));
     section(
         &mut body,
         "Notes — mistakes or points to revisit:",
@@ -176,8 +180,8 @@ fn nonblank(text: &str) -> &str {
     }
 }
 
-fn advisory_lines(entry: &[EntryBullet], recall: &str, width: u16) -> Vec<Line<'static>> {
-    let (label, color) = match similarity(entry, recall) {
+fn advisory_lines(score: Option<usize>, width: u16) -> Vec<Line<'static>> {
+    let (label, color) = match score {
         Some(score @ 70..=100) => (format!("High ({score}%)"), Color::Green),
         Some(score @ 35..=69) => (format!("Moderate ({score}%)"), Color::Cyan),
         Some(score) => (format!("Low ({score}%)"), Color::Yellow),

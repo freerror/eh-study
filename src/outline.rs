@@ -7,6 +7,7 @@ use crate::{EntryBullet, Phase, QuestionId, ReciteAnswer, StudyTarget};
 pub enum BulletEdit<'a> {
     Insert(&'a str),
     Replace(&'a str),
+    ToggleInsight,
     Delete,
 }
 
@@ -15,7 +16,7 @@ pub fn recall_outline(answer: &ReciteAnswer) -> Cow<'_, [EntryBullet]> {
     if answer.recall.is_empty() {
         Cow::Borrowed(answer.recall_bullets())
     } else {
-        Cow::Owned(vec![leaf(&answer.recall)])
+        Cow::Owned(vec![EntryBullet::new(&answer.recall, vec![])])
     }
 }
 
@@ -67,10 +68,14 @@ fn apply(
 ) -> Result<(), &'static str> {
     match edit {
         BulletEdit::Insert(text) if index <= siblings.len() => {
-            siblings.insert(index, leaf(nonblank(text)?));
+            siblings.insert(index, EntryBullet::new(nonblank(text)?, vec![]));
         }
         BulletEdit::Delete if index < siblings.len() => {
             siblings.remove(index);
+        }
+        BulletEdit::ToggleInsight => {
+            let bullet = siblings.get_mut(index).ok_or("Bullet no longer exists.")?;
+            bullet.insight = !bullet.insight;
         }
         BulletEdit::Replace(text) => {
             siblings
@@ -91,13 +96,6 @@ fn nonblank(text: &str) -> Result<&str, &'static str> {
     }
 }
 
-fn leaf(text: &str) -> EntryBullet {
-    EntryBullet {
-        text: text.into(),
-        children: Vec::new(),
-    }
-}
-
 /// Jaccard overlap of distinct lowercase words, including nested bullets.
 /// Without words on both sides, there is no useful comparison.
 pub fn similarity(entry: &[EntryBullet], recall: &str) -> Option<usize> {
@@ -106,6 +104,7 @@ pub fn similarity(entry: &[EntryBullet], recall: &str) -> Option<usize> {
     score(&expected, &tokens(recall).collect())
 }
 
+/// Personal insights aren't recall attempts. Still compare their unmarked children.
 pub fn outline_similarity(entry: &[EntryBullet], recall: &[EntryBullet]) -> Option<usize> {
     let (mut expected, mut recalled) = (BTreeSet::new(), BTreeSet::new());
     collect_words(entry, &mut expected);
@@ -122,7 +121,9 @@ fn score(expected: &BTreeSet<String>, recalled: &BTreeSet<String>) -> Option<usi
 
 fn collect_words(entry: &[EntryBullet], words: &mut BTreeSet<String>) {
     for bullet in entry {
-        words.extend(tokens(&bullet.text));
+        if !bullet.insight {
+            words.extend(tokens(&bullet.text));
+        }
         collect_words(&bullet.children, words);
     }
 }
