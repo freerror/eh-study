@@ -63,5 +63,5 @@ function build() {
 
 const port = Number(process.env.EH_STUDY_WEB_PORT ?? "4317");
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Invalid EH_STUDY_WEB_PORT.");
-const server = serve(build(), port);
+const server = serve(process.env.EH_STUDY_WEB_BRIDGE ?? build(), port);
 console.log(`eh-study → ${server.url.href}`);

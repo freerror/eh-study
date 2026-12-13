@@ -1,0 +1,9 @@
+# Only send build inputs, never the study library or local configuration.
+**
+!Cargo.toml
+!Cargo.lock
+!src/**/*.rs
+!web/*.js
+!web/index.html
+!web/style.css
+web/*.test.js

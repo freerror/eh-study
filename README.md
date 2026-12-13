@@ -4,7 +4,17 @@ Turn something you’re reading into a set of questions you can answer from memo
 
 ## Browser
 
-With a current stable Rust toolchain and [Bun](https://bun.sh/), run:
+**Docker quick start:** From the project folder, run:
+
+```sh
+docker compose up --build
+```
+
+The image includes Bun and the compiled Rust bridge. Compose uses host networking to keep the server on loopback. Use Docker Engine on Linux or enable **Host networking** in Docker Desktop 4.34 or newer. Stop with `Ctrl+C` and remove the container with `docker compose down`.
+
+Notes persist in the Git-ignored `./data/` folder. To use a different host folder, replace the data mount with the commented example in [compose.yaml](compose.yaml) and run `docker compose up` again. Choose a folder you own: the service writes as its owner and assigns empty root-owned folders to the checkout owner. Compose uses this mount instead of your local `eh-study.json` settings.
+
+**Without Docker:** With a current stable Rust toolchain and [Bun](https://bun.sh/), run:
 
 ```sh
 bun run web
@@ -40,7 +50,7 @@ Use `↑` / `↓` (or `k` / `j`) to move between items and `Page Up` / `Page Dow
 
 Progress is autosaved as local Markdown. Reopen the same topic in either app to pick up where you left off. Use one app at a time when editing a target; the two apps do not coordinate simultaneous writes.
 
-Both apps default to `data/` in this repository. Git ignores that directory, so back it up separately. To change libraries, close both apps and edit [eh-study.json](eh-study.json):
+Both apps default to `data/` in this repository. Git ignores that directory, so back it up separately. To change libraries for the terminal and non-Docker browser app, close both apps and edit [eh-study.json](eh-study.json):
 
 - `data_dir` sets the library folder. Use an absolute path or a path relative to the config file.
 - Set `use_native_storage` to `true` to ignore `data_dir` and use the previous per-user location: `$XDG_DATA_HOME/eh-study` (or `~/.local/share/eh-study` if unset or relative), or `%LOCALAPPDATA%\eh-study` on Windows.

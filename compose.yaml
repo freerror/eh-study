@@ -1,0 +1,13 @@
+services:
+  web:
+    build: .
+    # Keep Bun bound to host loopback, including its Host and Origin checks.
+    network_mode: host
+    environment:
+      EH_STUDY_WEB_PORT: ${EH_STUDY_WEB_PORT:-4317}
+    volumes:
+      - ./data:/app/data
+      # To use another library, replace the line above with:
+      # - /absolute/path/to/your/library:/app/data
+      - ./docker-start.sh:/run/docker-start.sh:ro
+    command: ["sh", "/run/docker-start.sh"]
