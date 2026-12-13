@@ -21,7 +21,10 @@ function notice(text, problem = "") {
 
 function draw(focus) {
   const previous = document.activeElement?.dataset;
+  const sourceOpen = state.target && main.querySelector(`[data-phase="${state.target.phase}"] .source[open]`);
   main.replaceChildren(state.target ? workspace(state, ui) : library(state, ui));
+  const source = main.querySelector(".source");
+  if (source && (sourceOpen || focus === "source")) source.open = true;
   const row = state.selection && rowKey(state.selection);
   const find = (kind, value) => value == null ? null : main.querySelector(`[data-${kind}="${CSS.escape(value)}"]`);
   const field = main.querySelector("[data-draft]");
@@ -156,9 +159,18 @@ function clamp(position, length) { return Math.max(0, Math.min(position, length 
 
 function create() {
   if (busy || !canLeave()) return;
-  state.draft = {label: "Target title", text: "", action: {type: "create"}};
+  state.draft = {title: "", text: "", action: {type: "create"}};
   notice("Draft not saved");
   draw();
+}
+
+function editSource() {
+  if (!canLeave()) return;
+  return run(() => {
+    state.draft = {action: {type: "source"}, text: state.target.source};
+    notice("Draft not saved");
+    draw();
+  });
 }
 
 function edit(intent) {
@@ -206,10 +218,13 @@ function remove() {
 function save() {
   const draft = state.draft;
   if (!draft) return;
-  if (draft.action.type !== "create") return change({...draft.action, text: draft.text}, {editor: true, row: draft.row});
+  if (draft.action.type !== "create") {
+    const focus = draft.action.type === "source" ? "source" : "row";
+    return change({...draft.action, text: draft.text}, {editor: true, row: draft.row, focus});
+  }
   return run(async () => {
     notice("Saving…");
-    setTarget(await request({kind: "create", title: draft.text}));
+    setTarget(await request({kind: "create", title: draft.title, source: draft.text}));
     state.draft = null;
     notice("Saved on device");
     draw("add");
@@ -218,9 +233,10 @@ function save() {
 
 function cancel() {
   if (busy || !state.draft) return;
+  const source = state.draft.action.type === "source";
   state.draft = null;
   notice(state.target ? "Saved on device" : "Local library");
-  draw(state.selection ? "row" : state.target ? "add" : "new");
+  draw(source ? "source" : state.selection ? "row" : state.target ? "add" : "new");
 }
 
 function mode(phase) {
@@ -274,7 +290,7 @@ async function persistNote(note) {
 }
 
 const ui = {
-  library: libraryPage, open, create, step, select, save, cancel, edit, remove, change, mode, stepMode, toggleModePicker, note, flushNotes,
+  library: libraryPage, open, create, step, select, save, cancel, edit, editSource, remove, change, mode, stepMode, toggleModePicker, note, flushNotes,
   openSelected: () => state.targets[state.libraryIndex] && open(state.targets[state.libraryIndex].name),
   rate: value => state.selection && change({type: "rate", index: state.selection.index, value}),
 };

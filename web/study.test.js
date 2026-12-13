@@ -161,7 +161,7 @@ test("keyboard workflow, saved Markdown, and mobile review", async () => {
 
 async function checkMarkdown() {
   const library = join(root, "eh-study");
-  const [target] = await readdir(library);
+  const target = (await readdir(library)).find(name => name.endsWith("_Charge_current"));
   const directory = join(library, target);
   const files = await readdir(directory);
   expect(files).toHaveLength(3);
@@ -171,6 +171,52 @@ async function checkMarkdown() {
   const recalls = await Promise.all(files.filter(file => file.includes("_Recite_")).map(file => readFile(join(directory, file), "utf8")));
   expect(recalls.join("\n")).toContain("Revisit units.");
 }
+
+test("source notes are optional Markdown, available separately in every phase", async () => {
+  const page = await browser.newPage({viewport: {width: 375, height: 812}});
+  const field = page.getByRole("textbox", {name: "Source notes (optional)"});
+  const source = page.locator("details").filter({hasText: "Source notes"});
+  const summary = source.locator("summary");
+  const text = "## Book\n- p. 10 <em>literal</em>";
+  try {
+    await page.goto(url.href);
+    await page.getByRole("button", {name: "New target"}).click();
+    await page.getByRole("textbox", {name: "Target title"}).fill("Reference test");
+    await field.fill("## Book");
+    await field.press("Enter");
+    await field.pressSequentially("- p. 10 <em>literal</em>");
+    await page.getByRole("button", {name: "Create target"}).click();
+    await mode(page, "Survey");
+    await addQuestion(page, "One real question?");
+    for (const phase of ["Survey", "Read", "Recite", "Review"]) {
+      await page.getByRole("button", {name: phase, exact: true}).click();
+      await mode(page, phase);
+      expect(await source.locator("p").isVisible()).toBe(false);
+      await summary.click();
+      expect(await source.locator("p").innerText()).toBe(text);
+      expect(await page.locator(".question-rail li").count()).toBe(1);
+    }
+    const review = page.getByRole("textbox", {name: "Review notes"});
+    await review.fill("Remember this");
+    await source.getByRole("button", {name: "Edit source"}).click();
+    expect(await field.inputValue()).toBe(text);
+    await field.fill("Discard");
+    await field.press("Escape");
+    expect(await source.locator("p").innerText()).toBe(text);
+    await source.getByRole("button", {name: "Edit source"}).click();
+    await field.fill(text + " (revised)");
+    await field.press("Control+s");
+    await mode(page, "Review");
+    await page.reload();
+    await mode(page, "Review");
+    await summary.click();
+    expect(await source.locator("p").innerText()).toBe(text + " (revised)");
+    expect(await review.inputValue()).toBe("Remember this");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
 
 async function api(message, options = {}) {
   return fetch(new URL("/api", url), {

@@ -83,6 +83,9 @@ kbd { background: #242424; color: #d4d4d4; padding: .05rem .32rem; border: 1px s
 .study-page[data-phase="reviewing"] { --mode: var(--green); --wash: #112018; }
 .study-hero h1 { margin-block: .85rem 1.25rem; font-size: clamp(2.15rem, 5.5vw, 4rem); }
 .study-hero .heading-group { gap: .85rem; }
+.source { margin-bottom: 1rem; padding: .7rem .85rem; }
+.source summary { cursor: pointer; font-weight: 620; }
+.source p { margin-block: .7rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem; margin-bottom: 1rem; }
 .mode-tab { display: grid; grid-template-columns: auto 1fr; gap: .3rem .7rem; align-items: baseline; background: var(--surface); border: 1px solid var(--border); border-radius: .48rem; padding: .75rem; text-align: left; }
 .mode-tab:hover { background: #212121; }

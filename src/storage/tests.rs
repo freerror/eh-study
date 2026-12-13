@@ -140,6 +140,29 @@ fn bullet(text: &str, children: Vec<EntryBullet>) -> EntryBullet {
 }
 
 #[test]
+fn source_notes_are_optional_and_never_become_questions_or_recall_content() {
+    let legacy = "# Topic\n\nStudy phase: Survey\n\n## A question\n\n";
+    let (mut target, _) = decode_entry(legacy).unwrap();
+    assert_eq!(target.source(), "");
+    assert_eq!(encode_entry(&target, false), legacy);
+    let source = "## A book\n\n- [Chapter](https://example.org)\n> quote\nDeleted question ID: 1\n\\path 界\n";
+    target.set_source(source);
+    target.begin_reading().unwrap();
+    target.start_recite().unwrap();
+    let session = encode_session(&target, 0);
+    assert!(!session.contains("A book"));
+    target.switch_mode(Phase::Reading).unwrap();
+    let entry = encode_entry(&target, true);
+    assert!(entry.contains("Source notes:\n\n> ## A book\n> \n> - [Chapter]"));
+    let (mut reopened, paused) = decode_entry(&entry).unwrap();
+    assert!(paused);
+    assert_eq!(reopened.source(), source);
+    assert_eq!(reopened.questions(), target.questions());
+    reopened.set_source("");
+    assert!(!encode_entry(&reopened, true).contains("Source notes:"));
+}
+
+#[test]
 fn markdown_round_trip_preserves_nested_entries_and_two_sessions() {
     let temp = tempfile::tempdir().unwrap();
     let store = MarkdownStore::new(temp.path());

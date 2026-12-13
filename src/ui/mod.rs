@@ -98,7 +98,11 @@ impl App {
         }
         if let Some(active) = &mut self.active {
             if active.returning.is_none() {
-                if !editing && !active.study.choosing_mode && key.code == KeyCode::Esc {
+                if !editing
+                    && !active.study.choosing_mode
+                    && active.study.source.is_none()
+                    && key.code == KeyCode::Esc
+                {
                     active.request_return();
                 } else if active.study.key(key) {
                     active.schedule();
@@ -167,6 +171,7 @@ impl App {
         self.activate(storage, target);
         // Saving the new target (even with no questions) makes it reopenable.
         if let Some(active) = &mut self.active {
+            active.study.edit_source();
             active.schedule();
         }
     }

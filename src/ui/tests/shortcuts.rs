@@ -73,6 +73,7 @@ fn escape_and_ctrl_s_save_through_the_app_and_reopen() {
     app.key(ch('n'));
     type_app(&mut app, "Topic");
     app.key(key(KeyCode::Esc));
+    app.key(ctrl('s')); // Skip optional source notes.
     app.key(ch('a'));
     type_app(&mut app, "Prompt");
     app.key(ctrl('s'));

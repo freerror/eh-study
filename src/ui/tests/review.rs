@@ -125,7 +125,7 @@ fn text_field(app: &mut App, command: char, value: &str) {
 
 fn create_first_review(store: &MarkdownStore) {
     let mut app = app_at_picker(store);
-    text_field(&mut app, 'n', "Physics");
+    create_without_source(&mut app, "Physics");
     text_field(&mut app, 'a', "What flows?");
     app.key(ch('r'));
     text_field(&mut app, 'a', "Electric charge");

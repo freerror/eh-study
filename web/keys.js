@@ -16,7 +16,7 @@ function editingKey(event, {state, ui, key, save}) {
   const target = event.target;
   if (state.draft && target.matches?.("[data-draft]")) {
     if (key === "escape" || (event.ctrlKey && key === "g")) return ui.cancel;
-    if (save || (key === "enter" && !event.shiftKey)) return ui.save;
+    if (save || (key === "enter" && !event.shiftKey && target.id !== "source-notes")) return ui.save;
   }
   if (target.id === "review-notes") {
     if (key === "escape") return () => { target.blur(); ui.flushNotes(); };

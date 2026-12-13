@@ -13,6 +13,7 @@ use serde::Serialize;
 pub struct Snapshot<'a> {
     name: &'a str,
     title: &'a str,
+    source: &'a str,
     phase: Phase,
     revision: String,
     session: usize,
@@ -54,6 +55,7 @@ impl<'a> Snapshot<'a> {
         Self {
             name,
             title: target.title(),
+            source: target.source(),
             phase,
             revision: revision(target),
             session: target.sessions().len(),

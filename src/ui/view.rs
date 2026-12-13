@@ -11,20 +11,20 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
-use eh_study::Phase;
+use eh_study::{Phase, StudyTarget};
 
 use self::chrome::{HEADING, Header, MUTED, chrome};
 
 use super::{
     draft::Draft,
     outline::{Item, Viewport},
-    study::{Edit, MODES, StudyScreen},
-    text::{lines, markdown_heading, wrap},
+    study::{Edit, MODES, SourceScreen, StudyScreen},
+    text::{input_lines, lines, markdown_heading, wrap},
 };
 
 const EDIT_HELP: &str = "Enter: commit | Esc/Ctrl+S: save | Ctrl+G: cancel | ←/→: cursor";
 const NAV: &str = "↑/↓ j/k: select | PgUp/PgDn: scroll";
-const MODE_HELP: &str = "←/→ h/l: modes";
+const MODE_HELP: &str = "i: source | ←/→: modes";
 
 pub(super) struct PickerView<'a> {
     pub names: &'a [String],
@@ -73,6 +73,9 @@ pub(super) fn picker(frame: &mut Frame<'_>, picker: PickerView<'_>) {
 }
 
 pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Option<&str>) {
+    if let Some(source) = &mut study.source {
+        return source_notes(frame, &study.target, source, status);
+    }
     if study.choosing_mode {
         return modes(frame, study, status);
     }
@@ -99,6 +102,39 @@ pub(super) fn study(frame: &mut Frame<'_>, study: &mut StudyScreen, status: Opti
     }
     let area = chrome::<()>(frame, study_header(&header, phase), &help, status, None);
     entry::render(frame, area, study);
+}
+
+fn source_notes(
+    frame: &mut Frame<'_>,
+    target: &StudyTarget,
+    source: &mut SourceScreen,
+    status: Option<&str>,
+) {
+    let caret = source.editor.as_ref().map(Draft::cursor);
+    let help = if caret.is_some() {
+        "Esc/Ctrl+S: done | Enter: new line | Arrows: cursor | Autosaves as you type"
+    } else {
+        "Esc: back | e: edit source | PgUp/PgDn: scroll"
+    };
+    let title = format!("Source notes (optional): {}", target.title());
+    let area = chrome::<()>(
+        frame,
+        Header {
+            title: &title,
+            detail: Some(Line::styled("Author, link, pages or other Markdown", MUTED)),
+            body_rows: 3,
+        },
+        help,
+        status,
+        None,
+    );
+    let text = if caret.is_none() && target.source().is_empty() {
+        "No source notes yet."
+    } else {
+        target.source()
+    };
+    let (lines, cursor) = input_lines(text, caret, area.width);
+    draw_single(frame, area, &mut source.view, Row { lines, cursor });
 }
 
 fn study_header(title: &str, phase: Phase) -> Header<'_> {

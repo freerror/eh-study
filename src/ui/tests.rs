@@ -222,6 +222,13 @@ fn app_at_picker(store: &MarkdownStore) -> App {
     app
 }
 
+fn create_without_source(app: &mut App, title: &str) {
+    app.key(ch('n'));
+    type_app(app, title);
+    app.key(key(KeyCode::Enter));
+    app.key(key(KeyCode::Esc));
+}
+
 fn open_selected(mut app: App) -> App {
     app.key(key(KeyCode::Enter));
     await_poll(&mut app, |app| app.picker.job.is_none());
@@ -235,9 +242,7 @@ fn picker_creates_and_reopens_saved_phase_and_entry_after_quit() {
     let store = MarkdownStore::new(temporary.path().join("missing"));
     let mut app = app_at_picker(&store);
     assert!(app.picker.names.is_empty());
-    app.key(ch('n'));
-    type_app(&mut app, "Quantum questions");
-    app.key(key(KeyCode::Enter));
+    create_without_source(&mut app, "Quantum questions");
     assert!(!app.key(ch('q')));
     app.shutdown().unwrap();
 
@@ -274,9 +279,7 @@ fn save_failure_is_visible_and_reported_again_if_exit_flush_fails() {
     let root = temporary.path().join("not-a-directory");
     fs::write(&root, "block saves without special permissions").unwrap();
     let mut app = app_at_picker(&MarkdownStore::new(root));
-    app.key(ch('n'));
-    type_app(&mut app, "Example");
-    app.key(key(KeyCode::Enter));
+    create_without_source(&mut app, "Example");
     await_poll(&mut app, |app| {
         app.active.as_ref().unwrap().save_error.is_some()
     });

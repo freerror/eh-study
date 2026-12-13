@@ -6,7 +6,7 @@ use eh_study::{Phase, StudyTarget};
 pub(super) use self::edits::Edit;
 
 use super::{
-    draft::{Draft, DraftEvent},
+    draft::{Draft, DraftEvent, save_key},
     navigation,
     outline::{Viewport, items},
     review::ReviewScreen,
@@ -19,11 +19,18 @@ pub(super) const MODES: [Phase; 4] = [
     Phase::Reviewing,
 ];
 
+#[derive(Default)]
+pub(super) struct SourceScreen {
+    pub view: Viewport,
+    pub editor: Option<Draft<()>>,
+}
+
 pub(super) struct StudyScreen {
     pub target: StudyTarget,
     pub view: Viewport,
     pub draft: Option<Draft<Edit>>,
     pub review: ReviewScreen,
+    pub source: Option<SourceScreen>,
     pub notice: Option<String>,
     pub choosing_mode: bool,
 }
@@ -35,18 +42,52 @@ impl StudyScreen {
             view: Viewport::default(),
             draft: None,
             review: ReviewScreen::default(),
+            source: None,
             notice: None,
             choosing_mode: false,
         }
     }
 
     pub fn is_editing(&self) -> bool {
-        self.draft.is_some() || self.review.notes.is_some()
+        self.draft.is_some()
+            || self.review.notes.is_some()
+            || self.source.as_ref().is_some_and(|s| s.editor.is_some())
+    }
+
+    pub fn edit_source(&mut self) {
+        self.source = Some(SourceScreen {
+            view: Viewport::default(),
+            editor: Some(Draft::new((), self.target.source())),
+        });
+    }
+
+    fn source_key(&mut self, key: KeyEvent) -> bool {
+        let source = self.source.as_mut().unwrap();
+        if let Some(editor) = &mut source.editor {
+            if save_key(key) {
+                self.source = None;
+            } else if editor.multiline_key(key) {
+                self.target.set_source(editor.text.clone());
+                return true;
+            }
+        } else {
+            match navigation(key).code {
+                KeyCode::Esc | KeyCode::Char('i') => self.source = None,
+                KeyCode::Char('e') => self.edit_source(),
+                KeyCode::Up | KeyCode::PageUp => source.view.page(-1),
+                KeyCode::Down | KeyCode::PageDown => source.view.page(1),
+                _ => {}
+            }
+        }
+        false
     }
 
     /// Handle one key without terminal or filesystem I/O. True means the study
     /// changed and the caller should schedule a snapshot.
     pub fn key(&mut self, key: KeyEvent) -> bool {
+        if self.source.is_some() {
+            return self.source_key(key);
+        }
         if self.choosing_mode {
             return self.mode_key(key.code);
         }
@@ -56,6 +97,11 @@ impl StudyScreen {
             return false;
         }
         if !self.is_editing() {
+            if key.code == KeyCode::Char('i') {
+                self.source = Some(SourceScreen::default());
+                self.notice = None;
+                return false;
+            }
             let key = navigation(key);
             if matches!(key.code, KeyCode::Left | KeyCode::Right) {
                 return self.step_mode(key.code);

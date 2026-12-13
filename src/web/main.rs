@@ -22,6 +22,8 @@ enum Request {
     Library,
     Create {
         title: String,
+        #[serde(default)]
+        source: String,
     },
     Open {
         name: String,
@@ -47,7 +49,7 @@ impl From<io::Error> for Failure {
 fn handle(store: &MarkdownStore, request: Request) -> Reply {
     match request {
         Request::Library => library(store),
-        Request::Create { title } => create(store, title),
+        Request::Create { title, source } => create(store, title, source),
         Request::Open { name } => open(store, &name, None),
         Request::Change {
             name,
@@ -69,8 +71,9 @@ fn library(store: &MarkdownStore) -> Reply {
     Ok(json!({ "targets": targets }))
 }
 
-fn create(store: &MarkdownStore, title: String) -> Reply {
-    let target = StudyTarget::new(title).map_err(|err| Failure(422, err.to_string()))?;
+fn create(store: &MarkdownStore, title: String, source: String) -> Reply {
+    let mut target = StudyTarget::new(title).map_err(|err| Failure(422, err.to_string()))?;
+    target.set_source(source);
     let mut file = store.new_target(&target);
     file.save(&target)?;
     let name = file

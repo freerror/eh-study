@@ -109,9 +109,7 @@ fn mode_menu_validates_empty_targets_and_can_be_cancelled() {
 fn keyboard_switches_modes_and_reopens_the_paused_target() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_at_picker(&MarkdownStore::new(temp.path()));
-    app.key(ch('n'));
-    type_app(&mut app, "Topic");
-    app.key(key(KeyCode::Enter));
+    create_without_source(&mut app, "Topic");
     app.key(ch('a'));
     type_app(&mut app, "Prompt");
     app.key(key(KeyCode::Enter));

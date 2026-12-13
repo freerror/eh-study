@@ -1,4 +1,4 @@
-import {button, editor, el, modes, pad, studyText} from "./dom.js";
+import {button, el, modes, pad, studyText} from "./dom.js";
 import {editableOutline, survey} from "./outline.js";
 import {review} from "./review.js";
 
@@ -29,13 +29,41 @@ export function library(state, ui) {
           shortcut("New target", "N", ui.create, {class: "primary", "data-focus": "new"}),
         ),
       ),
-      state.draft ? el("div", {class: "new-target"}, editor(state.draft, ui)) : null,
+      state.draft ? el("div", {class: "new-target"}, targetEditor(state.draft, ui)) : null,
       count ? el("ul", {class: "target-list"}, state.targets.map((target, index) => targetRow(target, index, {state, ui})))
         : el("p", {class: "empty library-empty"}, "No targets yet. Create one for a book, article, or idea you want to study."),
     ),
     el("div", {class: "method", "aria-label": "Four steps"}, modes.map((mode, index) =>
       el("div", {}, el("span", {class: "rank"}, pad(index + 1)), el("strong", {}, mode.name), el("span", {class: "muted"}, mode.detail)),
     )),
+  );
+}
+
+function targetEditor(draft, ui) {
+  const creating = draft.action.type === "create";
+  const notes = el("textarea", {
+    id: "source-notes", "data-draft": true, rows: creating ? 3 : 8,
+    placeholder: "Author, link, pages or other Markdown", oninput: event => { draft.text = event.target.value; },
+  });
+  notes.value = draft.text;
+  return el("form", {class: "inline-editor", onsubmit: event => { event.preventDefault(); ui.save(); }},
+    creating ? el("input", {
+      "aria-label": "Target title", placeholder: "Target title", autocomplete: "off", "data-draft": true,
+      value: draft.title, oninput: event => { draft.title = event.target.value; },
+    }) : null,
+    el("label", {for: "source-notes"}, "Source notes (optional)"), notes,
+    el("div", {class: "editor-actions"},
+      el("button", {class: "primary", type: "submit"}, creating ? "Create target" : "Save source"),
+      button("Cancel", ui.cancel),
+    ),
+  );
+}
+
+function sourceNotes(target, ui) {
+  return el("details", {class: "source panel"},
+    el("summary", {"data-focus": "source"}, "Source notes"),
+    el("p", {}, target.source || "No source notes yet."),
+    button("Edit source", ui.editSource, {class: "quiet"}),
   );
 }
 
@@ -50,6 +78,9 @@ function targetRow(target, index, {state, ui}) {
 
 export function workspace(state, ui) {
   const {target, selection} = state;
+  if (state.draft?.action.type === "source") {
+    return el("div", {class: "page library-page"}, el("h1", {}, studyText(target.title)), targetEditor(state.draft, ui));
+  }
   const mode = modes.find(mode => mode.id === target.phase);
   const question = target.questions.find(question => question.index === selection?.index);
   const progress = target.session && ["reciting", "reviewing"].includes(mode.id);
@@ -57,6 +88,7 @@ export function workspace(state, ui) {
     el("div", {class: "study-hero"},
       el("div", {class: "heading-group"}, button("← Library", ui.library, {class: "quiet", "data-focus": "back"}), el("span", {class: "eyebrow"}, "STUDY TARGET")),
       el("h1", {}, studyText(target.title)),
+      sourceNotes(target, ui),
       modeNav(state, ui),
     ),
     el("div", {class: "study-grid"}, questionRail(state, ui),

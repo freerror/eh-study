@@ -13,11 +13,81 @@ fn back(app: &mut App) {
 }
 
 #[test]
+fn new_target_prompts_for_source_and_every_mode_can_reference_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = MarkdownStore::new(temp.path());
+    let mut app = app_at_picker(&store);
+    let mut terminal = Terminal::new(TestBackend::new(64, 14)).unwrap();
+    submit(&mut app, 'n', "Physics");
+    terminal.draw(|frame| app.render(frame)).unwrap();
+    assert!(screen(&terminal).contains("Source notes (optional)"));
+    type_app(&mut app, "## Book");
+    app.key(key(KeyCode::Enter));
+    type_app(&mut app, "- Ch. 1: q and i");
+    app.key(ctrl('s'));
+    submit(&mut app, 'a', "What flows?");
+    back(&mut app);
+
+    let mut app = open_selected(app);
+    for phase in [
+        Phase::Survey,
+        Phase::Reading,
+        Phase::Reciting,
+        Phase::Reviewing,
+    ] {
+        terminal.draw(|frame| app.render(frame)).unwrap();
+        let text = screen(&terminal);
+        assert!(text.contains("i: source"), "{text}");
+        assert!(!text.contains("## Book"));
+        let before = app.active.as_ref().unwrap().study.target.clone();
+        assert_eq!(before.phase(), phase);
+        app.key(ch('i'));
+        terminal.draw(|frame| app.render(frame)).unwrap();
+        let text = screen(&terminal);
+        assert!(text.contains("## Book") && text.contains("- Ch. 1: q and i"));
+        assert!(!text.contains("What flows?"));
+        app.key(key(KeyCode::Esc));
+        assert_eq!(app.active.as_ref().unwrap().study.target, before);
+        app.key(ch('l'));
+    }
+    app.key(ch('i'));
+    app.key(ch('e'));
+    type_app(&mut app, " (revised)");
+    app.key(key(KeyCode::Esc));
+    back(&mut app);
+    let (_, target) = store.open_target(&app.picker.names[0]).unwrap();
+    assert_eq!(target.source(), "## Book\n- Ch. 1: q and i (revised)");
+    assert_eq!(target.phase(), Phase::Reviewing);
+    assert_eq!(target.sessions().len(), 1);
+}
+
+#[test]
+fn long_source_notes_page_independently_of_the_question_selection() {
+    let mut target = StudyTarget::new("Book").unwrap();
+    target.set_source(format!("Start\n{}End", "Reference\n".repeat(20)));
+    target.add_question("First").unwrap();
+    target.add_question("Second").unwrap();
+    let mut study = StudyScreen::new(target);
+    let mut terminal = Terminal::new(TestBackend::new(40, 12)).unwrap();
+    study.key(key(KeyCode::Down));
+    study.key(ch('i'));
+    let text = draw_study(&mut terminal, &mut study);
+    assert!(text.contains("Start") && !text.contains("End"));
+    for _ in 0..10 {
+        study.key(key(KeyCode::PageDown));
+        draw_study(&mut terminal, &mut study);
+    }
+    assert!(screen(&terminal).contains("End"));
+    study.key(key(KeyCode::Esc));
+    assert_eq!(study.view.selected, 1);
+}
+
+#[test]
 fn esc_flushes_and_refreshes_the_menu_for_switching_targets() {
     let temp = tempfile::tempdir().unwrap();
     let store = MarkdownStore::new(temp.path());
     let mut app = app_at_picker(&store);
-    submit(&mut app, 'n', "Physics");
+    create_without_source(&mut app, "Physics");
     submit(&mut app, 'a', "What flows?");
     app.key(ch('r'));
     submit(&mut app, 'a', "Electric charge");
@@ -31,7 +101,7 @@ fn esc_flushes_and_refreshes_the_menu_for_switching_targets() {
     back(&mut app);
     assert_eq!(app.picker.names.len(), 1);
     let physics = app.picker.names[0].clone();
-    submit(&mut app, 'n', "Chemistry");
+    create_without_source(&mut app, "Chemistry");
     back(&mut app);
     assert_eq!(app.picker.names.len(), 2);
     let index = app
@@ -58,7 +128,7 @@ fn esc_flushes_and_refreshes_the_menu_for_switching_targets() {
 fn esc_closes_recall_and_notes_editors_before_it_can_leave() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_at_picker(&MarkdownStore::new(temp.path()));
-    submit(&mut app, 'n', "Physics");
+    create_without_source(&mut app, "Physics");
     submit(&mut app, 'a', "What flows?");
     app.key(ch('r'));
     app.key(ch('s'));
@@ -98,7 +168,7 @@ fn failed_return_keeps_the_target_and_can_retry_without_another_edit() {
     let root = temp.path().join("blocked");
     fs::write(&root, "not a directory").unwrap();
     let mut app = app_at_picker(&MarkdownStore::new(&root));
-    submit(&mut app, 'n', "Physics");
+    create_without_source(&mut app, "Physics");
     submit(&mut app, 'a', "Still here?");
     assert!(app.key(key(KeyCode::Esc)));
     let mut terminal = Terminal::new(TestBackend::new(80, 12)).unwrap();

@@ -7,6 +7,9 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Action {
+    Source {
+        text: String,
+    },
     Mode {
         phase: Phase,
     },
@@ -50,6 +53,10 @@ pub enum Action {
 impl Action {
     pub fn apply(self, target: &mut StudyTarget) -> Result<(), String> {
         match self {
+            Self::Source { text } => {
+                target.set_source(text);
+                Ok(())
+            }
             Self::Mode { phase } => model(target.switch_mode(phase)),
             Self::Start => model(target.start_recite()),
             Self::Finish => model(target.end_recite()),

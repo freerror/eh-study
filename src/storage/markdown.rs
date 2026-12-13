@@ -1,5 +1,5 @@
 //! A small, line-oriented Markdown format. Escape backslashes and line breaks
-//! in headings and bullets; legacy recall and review notes use multiline blockquotes.
+//! in headings and bullets; source notes, legacy recall and review notes use blockquotes.
 
 use std::{collections::BTreeSet, fmt::Write, io, iter::Peekable, str::Lines};
 
@@ -19,6 +19,10 @@ pub(super) fn encode_entry(target: &StudyTarget, paused: bool) -> String {
     let mut out = format!("# {}\n\nStudy phase: {phase}\n", escape(&target.title));
     if paused {
         writeln!(out, "\n{PAUSED_READING}").unwrap();
+    }
+    if !target.source.is_empty() {
+        writeln!(out, "\nSource notes:\n").unwrap();
+        encode_quote(&mut out, &target.source);
     }
     for id in &target.deleted_questions {
         writeln!(out, "\nDeleted question ID: {}", id.0 + 1).unwrap();
@@ -52,6 +56,10 @@ pub(super) fn decode_entry(text: &str) -> io::Result<(StudyTarget, bool)> {
     let paused = reading && lines.peek() == Some(PAUSED_READING);
     if paused {
         lines.expect(PAUSED_READING)?;
+    }
+    if lines.peek() == Some("Source notes:") {
+        lines.expect("Source notes:")?;
+        target.source = lines.quote()?;
     }
     while let Some(id) = lines.optional_field("Deleted question ID: ") {
         if !target.deleted_questions.insert(decode_question_id(id)?) {

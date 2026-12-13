@@ -75,6 +75,7 @@ impl Error for StudyError {}
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct StudyTarget {
     title: String,
+    source: String,
     phase: Phase,
     questions: Vec<Question>,
     deleted_questions: BTreeSet<QuestionId>,
@@ -89,6 +90,7 @@ impl StudyTarget {
         }
         Ok(Self {
             title,
+            source: String::new(),
             phase: Phase::Survey,
             questions: Vec::new(),
             deleted_questions: BTreeSet::new(),
@@ -98,6 +100,15 @@ impl StudyTarget {
 
     pub fn title(&self) -> &str {
         &self.title
+    }
+
+    /// Free-form reference material, independent of questions and recall sessions.
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+
+    pub fn set_source(&mut self, source: impl Into<String>) {
+        self.source = source.into();
     }
 
     pub fn phase(&self) -> Phase {
