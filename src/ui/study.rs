@@ -141,7 +141,7 @@ impl StudyScreen {
                 return self.start_recite();
             }
             KeyCode::Char('r') if phase == Phase::Survey => {
-                return self.begin_reading();
+                return self.change_mode(Phase::Reading);
             }
             KeyCode::Char('a') if phase == Phase::Survey => {
                 self.start_draft(Edit::insert_question(&self.target, self.view.selected), "");
@@ -202,22 +202,6 @@ impl StudyScreen {
             self.review = ReviewScreen::default();
         }
         phase != previous
-    }
-
-    fn begin_reading(&mut self) -> bool {
-        let question = self
-            .target
-            .questions()
-            .get(self.view.selected)
-            .map(|q| q.id);
-        self.notice = self.target.begin_reading().err().map(|err| err.to_string());
-        if let Some(row) = items(&self.target)
-            .iter()
-            .position(|item| Some(item.location.question) == question)
-        {
-            self.view.select(row);
-        }
-        self.notice.is_none()
     }
 
     fn start_recite(&mut self) -> bool {

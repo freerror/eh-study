@@ -100,8 +100,9 @@ fn keyboard_adds_and_edits_bullets_without_losing_children_or_siblings() {
     let mut study = StudyScreen::new(StudyTarget::new("Circuits").unwrap());
     submit_study(&mut study, 'a', "First question");
     submit_study(&mut study, 'a', "Second question");
-    study.key(ch('r'));
-    study.key(key(KeyCode::Up));
+    assert_eq!(study.view.selected, 1);
+    assert!(study.key(ch('r')));
+    assert_eq!(study.view.selected, 0);
     submit_study(&mut study, 'a', "## First answer");
     submit_study(&mut study, 'n', "Child detail");
     study.key(key(KeyCode::Up)); // first answer

@@ -83,9 +83,11 @@ async function surveyFlow(page) {
   page.once("dialog", dialog => dialog.accept());
   await page.keyboard.press("d");
   await page.locator(".question-row").filter({hasText: "Temporary question"}).waitFor({state: "detached"});
-  await page.keyboard.press("k");
+  expect(await page.locator('.question-row [aria-pressed="true"]').innerText()).toBe("What is voltage?");
   await page.keyboard.press("r");
   await mode(page, "Read");
+  expect(await page.locator('.question-rail [aria-current="true"]').innerText()).toContain("How does current flow?");
+  expect(await page.locator('.prompt [aria-pressed="true"]:focus').count()).toBe(1);
 }
 
 async function readFlow(page) {
@@ -166,8 +168,7 @@ async function checkMarkdown() {
   const files = await readdir(directory);
   expect(files).toHaveLength(3);
   const entry = await readFile(join(directory, files.find(file => file.includes("_Entry_"))), "utf8");
-  expect(entry).toContain("## How does current flow?");
-  expect(entry).toContain("  - Through a closed circuit");
+  expect(entry).toContain("## How does current flow?\n\n- Flow of charge\n  - Through a closed circuit");
   const recalls = await Promise.all(files.filter(file => file.includes("_Recite_")).map(file => readFile(join(directory, file), "utf8")));
   expect(recalls.join("\n")).toContain("Revisit units.");
 }

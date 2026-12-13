@@ -130,8 +130,7 @@ function change(action, options = {}) {
   });
 }
 
-function nextSelection(target, {sameMode, oldSelection}, {row, position, keepQuestion}) {
-  if (keepQuestion && oldSelection) return {index: oldSelection.index, path: []};
+function nextSelection(target, {sameMode, oldSelection}, {row, position}) {
   if (!sameMode) return null;
   if (position == null) return row ?? oldSelection;
   const available = rows(target);
@@ -246,8 +245,7 @@ function mode(phase) {
     if (state.modePicker) toggleModePicker();
     return;
   }
-  const keepQuestion = state.target.phase === "survey" && phase === "reading";
-  return change({type: "mode", phase}, {focus: `mode-${phase}`, keepQuestion});
+  return change({type: "mode", phase}, {focus: phase === "reading" ? "row" : `mode-${phase}`});
 }
 
 function stepMode(direction) {
