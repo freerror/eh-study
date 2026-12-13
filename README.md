@@ -19,9 +19,9 @@ Study any "target" such as a book, video or lecture using a hybrid technique fro
 
    Choose a unique password when prompted. The script starts the app, sets up HTTPS, and prints your server’s address.
 
-2. On your phone or computer, open the **exact address printed by the script**, including `https://` and `:8443`. Accept the local certificate for that address. Sign in as **study** with the password you chose, then select **New target**.
+2. On your phone or computer, open the **exact address printed by the script**, including `https://` and `:21310`. Accept the local certificate for that address. Sign in as **study** with the password you chose, then select **New target**.
 
-Keep the server on your trusted home network. Don’t forward port 8443 to the internet.
+Keep the server on your trusted home network. Don’t forward port 21310 to the internet.
 
 **After setup**, run `docker compose down` to stop the app and `docker compose up -d` to start it again. Compose reads the saved settings from `.env`. You only need to rerun `./scripts/first_run.sh` to change the password or update the server’s LAN IP. Avoid `docker compose down -v` because it deletes the local certificate authority.
 

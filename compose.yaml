@@ -3,7 +3,7 @@
 # To configure manually, put these in .env (keep the single quotes around the hash):
 #   EH_STUDY_LAN_IP=192.168.1.23
 #   EH_STUDY_PASSWORD_HASH='output of docker run --rm -it caddy:2.11-alpine caddy hash-password --algorithm argon2id'
-# Without these settings, docker compose up --build serves only https://127.0.0.1:8443.
+# Without these settings, docker compose up --build serves only https://127.0.0.1:21310.
 # Trust certs/eh-study-root.crt on clients that require a trusted CA. Keep lan-tls
 # private; docker compose down preserves it, while down -v deletes it.
 #
@@ -17,7 +17,7 @@ services:
     # Bun listens only on loopback inside the gateway's network namespace.
     network_mode: service:lan
     environment:
-      EH_STUDY_PUBLIC_ORIGIN: https://${EH_STUDY_LAN_IP:-127.0.0.1}:8443
+      EH_STUDY_PUBLIC_ORIGIN: https://${EH_STUDY_LAN_IP:-127.0.0.1}:21310
     volumes:
       - ./data:/app/data
       # To use another library, replace the line above with:
@@ -28,7 +28,7 @@ services:
   lan:
     image: caddy:2.11-alpine
     ports:
-      - "${EH_STUDY_LAN_IP:-127.0.0.1}:8443:8443"
+      - "${EH_STUDY_LAN_IP:-127.0.0.1}:21310:21310"
     environment:
       EH_STUDY_LAN_IP: ${EH_STUDY_LAN_IP:-127.0.0.1}
       EH_STUDY_PASSWORD_HASH: ${EH_STUDY_LAN_IP:+${EH_STUDY_PASSWORD_HASH:?Set an Argon2id password hash for LAN access}}

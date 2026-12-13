@@ -17,7 +17,7 @@
 	}
 }
 
-https://{$EH_STUDY_LAN_IP}:8443 {
+https://{$EH_STUDY_LAN_IP}:21310 {
 	tls internal
 
 	@outside not remote_ip 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16

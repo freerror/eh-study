@@ -24,7 +24,7 @@ private_ip="^(10\.$octet|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.$octet\.$octet$"
     fail 'No private IPv4 address detected. Set EH_STUDY_LAN_IP to this server’s home network address.'
 
 [[ ! -L .env && ( ! -e .env || -f .env ) ]] || fail 'Expected .env to be a regular file.'
-url="https://$address:8443"
+url="https://$address:21310"
 printf 'Setting up eh-study at %s\n' "$url"
 unset password EH_STUDY_PASSWORD_HASH EH_STUDY_LAN_IP
 IFS= read -rs -p 'Choose a password for study: ' password || fail 'Password input cancelled.'

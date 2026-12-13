@@ -10,7 +10,8 @@ cd "$tmp"
 mkdir data certs
 export COMPOSE_PROJECT_NAME=eh-study-lan-test-$$
 export COMPOSE_FILE=compose.yaml:compose.override.yaml
-printf '%s\n' 'services:' '  lan:' '    ports: !override ["127.0.0.1::8443"]' > compose.override.yaml
+port=21310
+printf '%s\n' 'services:' '  lan:' "    ports: !override [\"127.0.0.1::$port\"]" > compose.override.yaml
 compose() { docker compose "$@"; }
 export EH_STUDY_LAN_IP=192.168.1.23
 export EH_STUDY_PASSWORD_HASH=
@@ -33,8 +34,8 @@ check() {
 }
 # A fresh local install needs neither credentials nor manual certificate generation.
 compose up --build --wait
-address=$(compose port lan 8443)
-origin=https://127.0.0.1:8443
+address=$(compose port lan "$port")
+origin=https://127.0.0.1:$port
 # --wait only guarantees running containers. Wait for the exported CA.
 tries=0
 until [ -s certs/eh-study-root.crt ] && [ -r certs/eh-study-root.crt ]; do
@@ -46,14 +47,14 @@ done
 mv certs/eh-study-root.crt root.crt
 check 200 / --fail --retry 10 --retry-all-errors --retry-delay 1 --retry-max-time 15
 check 200 /api -H "Origin: $origin" --json '{"kind":"library"}'
-check 403 /api -H 'Origin: http://127.0.0.1:8443' --json '{"kind":"library"}'
+check 403 /api -H "Origin: http://127.0.0.1:$port" --json '{"kind":"library"}'
 compose down
 
 # Simulate the server's route and redirect only the installer's HTTPS probe.
 unset EH_STUDY_LAN_IP EH_STUDY_PASSWORD_HASH
 mkdir bin
 printf '#!/bin/sh\necho "1.1.1.1 via 192.168.1.1 dev eth0 src %s uid 1000"\n' "$lan_ip" > bin/ip
-printf '#!/bin/sh\nexec "%s" "$@" --connect-to "::$(docker compose port lan 8443)"\n' "$(command -v curl)" > bin/curl
+printf '#!/bin/sh\nexec "%s" "$@" --connect-to "::$(docker compose port lan %s)"\n' "$(command -v curl)" "$port" > bin/curl
 chmod +x bin/*
 install_lan() {
     printf '%s\n' "$1" | PATH="$tmp/bin:$PATH" ./scripts/first_run.sh > setup.log
@@ -68,8 +69,8 @@ if install_lan '   ' 2>/dev/null || [ -e .env ]; then
 fi
 password="$(openssl rand -hex 24)"' $pecial:#\chars'
 install_lan "$password"
-origin=https://$lan_ip:8443
-address=$(compose port lan 8443)
+origin=https://$lan_ip:$port
+address=$(compose port lan "$port")
 grep -Fq "$origin" setup.log
 grep -Fxq "EH_STUDY_LAN_IP=$lan_ip" .env
 grep -Fq "EH_STUDY_PASSWORD_HASH='\$argon2id\$" .env
@@ -97,7 +98,7 @@ check 401 /api -H "Origin: $origin" --json '{"kind":"library"}'
 printf 'OTHER_SETTING=keep\n' >> .env
 replacement=$(openssl rand -hex 24)
 install_lan "$replacement"
-address=$(compose port lan 8443)
+address=$(compose port lan "$port")
 grep -Fxq 'OTHER_SETTING=keep' .env
 [ "$(grep -c '^EH_STUDY_' .env)" = 2 ]
 check 401 / -u "study:$password"
