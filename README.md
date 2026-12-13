@@ -4,23 +4,29 @@ Turn something you’re reading into a set of questions you can answer from memo
 
 ## Browser
 
-**Docker quick start:** From the project folder, run:
+### Quick start with Docker
+
+From the project folder, run:
 
 ```sh
 docker compose up --build
 ```
 
-The image includes Bun and the compiled Rust bridge. Compose uses host networking to keep the server on loopback. Use Docker Engine on Linux or enable **Host networking** in Docker Desktop 4.34 or newer. Stop with `Ctrl+C` and remove the container with `docker compose down`.
+Docker sets up HTTPS automatically. On first use, import `certs/eh-study-root.crt` into your browser or system as a trusted certificate authority for websites. Then open **[https://127.0.0.1:8443](https://127.0.0.1:8443)** and choose **New target**.
 
-Notes persist in the Git-ignored `./data/` folder. To use a different host folder, replace the data mount with the commented example in [compose.yaml](compose.yaml) and run `docker compose up` again. Choose a folder you own: the service writes as its owner and assigns empty root-owned folders to the checkout owner. Compose uses this mount instead of your local `eh-study.json` settings.
+Only this computer can connect by default. For other devices, see [Home network access](#home-network-access). Press `Ctrl+C` to stop. Your notes stay in `data/`.
 
-**Without Docker:** With a current stable Rust toolchain and [Bun](https://bun.sh/), run:
+### Without Docker
+
+With a current stable Rust toolchain and [Bun](https://bun.sh/), run:
 
 ```sh
 bun run web
 ```
 
-Open the printed address (default: `http://127.0.0.1:4317`) and choose **New target**. By default the browser app listens only on this computer, without a password. For other devices, use [home network access](#home-network-access). Set `EH_STUDY_WEB_PORT` if the default port is taken.
+Open the printed address (default: `http://127.0.0.1:4317`). This runs locally without a password. Set `EH_STUDY_WEB_PORT` if the port is taken.
+
+### Using the browser app
 
 When creating a target, add optional **Source notes** such as an author, URL, or page range. Use plain text or Markdown. Expand **Source notes** beneath the target title in any mode to read or edit them. They are not questions or answers and do not affect review scores.
 
@@ -28,26 +34,19 @@ Click **Survey**, **Read**, **Recite**, or **Review** to change modes. The toolb
 
 ### Home network access
 
-Use the optional Docker Compose override on a trusted home server. It puts Bun on a private container loopback and publishes **only HTTPS on port 8443** through Caddy. The password protects the whole site, including the API. There is one shared library, not separate accounts. Do not forward this port to the internet.
+To share one library on your home network, set up a password on the Docker host:
 
-1. Stop the default Compose service if running (`docker compose down`). Generate a hash interactively with `docker run --rm -it caddy:2.11-alpine caddy hash-password --algorithm argon2id`. Use a long, unique password.
-2. Create `.env.lan` in the project folder (ignored by Git). Use the server’s private IPv4 address and paste the entire hash inside **single quotes** so Compose preserves the dollar signs. Do not put the password itself in this file.
+1. Run `docker run --rm -it caddy:2.11-alpine caddy hash-password --algorithm argon2id` and enter a unique password.
+2. Create `.env` in the project folder (or rename your existing `.env.lan`). Use your server’s private IPv4 address and paste the **hash**, not the password, between the single quotes:
 
    ```dotenv
    EH_STUDY_LAN_IP=192.168.1.23
-   EH_STUDY_PASSWORD_HASH='paste the Argon2id hash here'
+   EH_STUDY_PASSWORD_HASH='paste the full hash here'
    ```
 
-3. Start the server and copy out the public certificate of its local certificate authority. If the certificate is not ready on the first start, wait a few seconds and retry the `cp` command.
+3. Run `docker compose up --build`. On each device, securely copy and trust `certs/eh-study-root.crt` from the server. Open `https://192.168.1.23:8443` using your server’s IP and sign in as **study** with your password.
 
-   ```sh
-   docker compose --env-file .env.lan -f compose.yaml -f compose.lan.yaml up --build -d
-   docker compose --env-file .env.lan -f compose.yaml -f compose.lan.yaml cp lan:/data/caddy/pki/authorities/local/root.crt ~/eh-study-root.crt
-   ```
-
-4. Transfer **only** `eh-study-root.crt` to each client over a trusted channel and trust it for websites. Keep the server’s `lan-tls` volume private: it holds the CA signing key. Open `https://192.168.1.23:8443` (substitute your IP), verify there is no certificate warning, and sign in as `study` with your password. Browsers remember HTTP Basic credentials; on a shared device use a private window and close all private windows when done.
-
-To change the password, generate a new hash, update `.env.lan`, and repeat the start command. Stop with `docker compose --env-file .env.lan -f compose.yaml -f compose.lan.yaml down` (omit `-v` to keep the CA). Notes stay in the same server-side data folder as the default Compose setup.
+Do not forward this port to the internet. Share only the public `.crt` file. `docker compose down` keeps the certificate authority; adding `-v` deletes it and requires trusting a new one.
 
 ## Terminal
 
@@ -73,7 +72,9 @@ Use `↑` / `↓` (or `k` / `j`) to move between items and `Page Up` / `Page Dow
 
 Progress is autosaved as local Markdown. Reopen the same topic in either app to pick up where you left off. Use one app at a time when editing a target; the two apps do not coordinate simultaneous writes.
 
-Both apps default to `data/` in this repository. Git ignores that directory, so back it up separately. To change libraries for the terminal and non-Docker browser app, close both apps and edit [eh-study.json](eh-study.json):
+Both apps default to `data/` in this repository. Git ignores that directory, so back it up separately. To use a different folder with Docker, replace the `./data` mount in [compose.yaml](compose.yaml) with the commented example and choose a folder you own.
+
+For the terminal and non-Docker browser app, close both apps and edit [eh-study.json](eh-study.json):
 
 - `data_dir` sets the library folder. Use an absolute path or a path relative to the config file.
 - Set `use_native_storage` to `true` to ignore `data_dir` and use the previous per-user location: `$XDG_DATA_HOME/eh-study` (or `~/.local/share/eh-study` if unset or relative), or `%LOCALAPPDATA%\eh-study` on Windows.

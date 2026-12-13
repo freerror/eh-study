@@ -42,9 +42,9 @@ async function study(request, executable, origin) {
 function publicUrl(origin) {
   if (origin == null) return null;
   const url = new URL(origin);
-  if (url.origin !== origin || url.protocol !== "https:" || !isIPv4(url.hostname) ||
-      !/^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(url.hostname)) {
-    throw new Error("LAN access requires an HTTPS origin on a private IPv4 address.");
+  const privateHost = url.hostname === "127.0.0.1" || /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(url.hostname);
+  if (url.origin !== origin || url.protocol !== "https:" || !isIPv4(url.hostname) || !privateHost) {
+    throw new Error("The gateway requires an HTTPS origin on loopback or a private IPv4 address.");
   }
   return url;
 }

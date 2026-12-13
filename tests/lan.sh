@@ -7,29 +7,32 @@ export EH_STUDY_LAN_IP=192.168.1.23
 export EH_STUDY_PASSWORD_HASH=
 project=eh-study-lan-test-$$
 compose() {
-    docker compose -p "$project" -f compose.yaml -f compose.lan.yaml -f "$tmp/test.yaml" "$@"
+    docker compose -p "$project" -f compose.yaml -f "$tmp/test.yaml" "$@"
 }
 trap 'rm -rf "$tmp"' EXIT
-mkdir "$tmp/library"
+mkdir "$tmp/library" "$tmp/certs"
 printf '%s\n' 'services:' '  lan:' '    ports: !override ["127.0.0.1::8443"]' \
-    '  web:' "    volumes: [\"$tmp/library:/app/data\"]" > "$tmp/test.yaml"
+    "    volumes: [\"$tmp/certs:/certs\"]" '  web:' "    volumes: [\"$tmp/library:/app/data\"]" > "$tmp/test.yaml"
 if compose config -q 2>/dev/null; then
     echo 'LAN configuration accepted a missing password hash' >&2
     exit 1
 fi
-password=$(openssl rand -hex 24)
-EH_STUDY_PASSWORD_HASH=$(printf '%s' "$password" | docker run --rm -i caddy:2.11-alpine caddy hash-password --algorithm argon2id)
+lan_ip=$EH_STUDY_LAN_IP
+EH_STUDY_LAN_IP=
 trap 'compose down -v --rmi local; rm -rf "$tmp"' EXIT
-compose up --build --wait
-address=$(compose port lan 8443)
-# --wait only guarantees running containers. Wait for the CA and then the app.
-tries=0
-until compose cp lan:/data/caddy/pki/authorities/local/root.crt "$tmp/root.crt"; do
-    tries=$((tries + 1))
-    [ "$tries" -lt 10 ] || exit 1
-    sleep 1
-done
-origin=https://$EH_STUDY_LAN_IP:8443
+start() {
+    compose up --build --wait
+    address=$(compose port lan 8443)
+    origin=https://${EH_STUDY_LAN_IP:-127.0.0.1}:8443
+    # --wait only guarantees running containers. Wait for the exported CA.
+    tries=0
+    until [ -s "$tmp/certs/eh-study-root.crt" ] && [ -r "$tmp/certs/eh-study-root.crt" ]; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 10 ] || exit 1
+        sleep 1
+    done
+    [ "$(ls -A "$tmp/certs")" = eh-study-root.crt ]
+}
 check() {
     expected=$1 path=$2
     shift 2
@@ -40,6 +43,20 @@ check() {
         exit 1
     fi
 }
+# A fresh local install needs neither credentials nor manual certificate generation.
+start
+mv "$tmp/certs/eh-study-root.crt" "$tmp/root.crt"
+check 200 / --fail --retry 10 --retry-all-errors --retry-delay 1 --retry-max-time 15
+check 200 /api -H "Origin: $origin" --json '{"kind":"library"}'
+check 403 /api -H 'Origin: http://127.0.0.1:8443' --json '{"kind":"library"}'
+compose down
+
+# Switching to LAN must preserve the same CA and require authentication.
+password=$(openssl rand -hex 24)
+EH_STUDY_PASSWORD_HASH=$(printf '%s' "$password" | docker run --rm -i caddy:2.11-alpine caddy hash-password --algorithm argon2id)
+EH_STUDY_LAN_IP=$lan_ip
+start
+cmp "$tmp/root.crt" "$tmp/certs/eh-study-root.crt"
 check 200 / -u "study:$password" --fail --retry 10 --retry-all-errors --retry-delay 1 --retry-max-time 15
 grep -q 'eh-study' "$tmp/body"
 check 401 /

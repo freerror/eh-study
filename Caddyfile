@@ -6,6 +6,17 @@
 	default_sni {$EH_STUDY_LAN_IP}
 }
 
+(loopback) {
+	@wrongHost not host 127.0.0.1
+	respond @wrongHost 403
+}
+
+(password) {
+	basic_auth argon2id {
+		study {$EH_STUDY_PASSWORD_HASH}
+	}
+}
+
 https://{$EH_STUDY_LAN_IP}:8443 {
 	tls internal
 
@@ -14,9 +25,7 @@ https://{$EH_STUDY_LAN_IP}:8443 {
 	route {
 		respond @outside 403
 
-		basic_auth argon2id {
-			study {$EH_STUDY_PASSWORD_HASH}
-		}
+		import {$EH_STUDY_ACCESS:password}
 
 		# Preserve Host and Origin for Bun's same-origin checks, not the credentials.
 		reverse_proxy 127.0.0.1:4317 {

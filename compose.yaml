@@ -1,13 +1,30 @@
 services:
   web:
     build: .
-    # Keep Bun bound to host loopback, including its Host and Origin checks.
-    network_mode: host
+    # Bun listens only on loopback inside the gateway's network namespace.
+    network_mode: service:lan
     environment:
-      EH_STUDY_WEB_PORT: ${EH_STUDY_WEB_PORT:-4317}
+      EH_STUDY_PUBLIC_ORIGIN: https://${EH_STUDY_LAN_IP:-127.0.0.1}:8443
     volumes:
       - ./data:/app/data
       # To use another library, replace the line above with:
       # - /absolute/path/to/your/library:/app/data
       - ./docker-start.sh:/run/docker-start.sh:ro
     command: ["sh", "/run/docker-start.sh"]
+
+  lan:
+    image: caddy:2.11-alpine
+    ports:
+      - "${EH_STUDY_LAN_IP:-127.0.0.1}:8443:8443"
+    environment:
+      EH_STUDY_LAN_IP: ${EH_STUDY_LAN_IP:-127.0.0.1}
+      EH_STUDY_PASSWORD_HASH: ${EH_STUDY_LAN_IP:+${EH_STUDY_PASSWORD_HASH:?Set an Argon2id password hash for LAN access}}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./docker-https.sh:/run/docker-https.sh:ro
+      - ./certs:/certs
+      - lan-tls:/data
+    command: ["sh", "/run/docker-https.sh"]
+
+volumes:
+  lan-tls:
