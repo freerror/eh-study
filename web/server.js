@@ -1,3 +1,4 @@
+import {isIPv4} from "node:net";
 import {fileURLToPath} from "node:url";
 
 const assets = new Map([
@@ -36,13 +37,26 @@ async function study(request, executable, origin) {
   }
 }
 
-function serve(executable, port) {
+// Behind the LAN gateway the browser's origin differs from Bun's listener.
+// Never derive the allowed origin from request or forwarding headers.
+function publicUrl(origin) {
+  if (origin == null) return null;
+  const url = new URL(origin);
+  if (url.origin !== origin || url.protocol !== "https:" || !isIPv4(url.hostname) ||
+      !/^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(url.hostname)) {
+    throw new Error("LAN access requires an HTTPS origin on a private IPv4 address.");
+  }
+  return url;
+}
+
+function serve(executable, port, gateway) {
   return Bun.serve({
     hostname: "127.0.0.1", port, maxRequestBodySize: 1024 * 1024,
     fetch(request, server) {
-      if (request.headers.get("Host") !== server.url.host) return error(403, "Use the printed loopback URL.");
+      const url = gateway ?? server.url;
+      if (request.headers.get("Host") !== url.host) return error(403, "Use the printed study URL.");
       const path = new URL(request.url).pathname;
-      if (path === "/api") return study(request, executable, server.url.origin);
+      if (path === "/api") return study(request, executable, url.origin);
       if (request.method !== "GET" || !assets.has(path)) return error(404, "Page not found.");
       return new Response(Bun.file(new URL(assets.get(path), import.meta.url)), {headers});
     },
@@ -63,5 +77,6 @@ function build() {
 
 const port = Number(process.env.EH_STUDY_WEB_PORT ?? "4317");
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Invalid EH_STUDY_WEB_PORT.");
-const server = serve(process.env.EH_STUDY_WEB_BRIDGE ?? build(), port);
-console.log(`eh-study → ${server.url.href}`);
+const gateway = publicUrl(process.env.EH_STUDY_PUBLIC_ORIGIN);
+const server = serve(process.env.EH_STUDY_WEB_BRIDGE ?? build(), port, gateway);
+console.log(`eh-study → ${(gateway ?? server.url).href}`);

@@ -6,6 +6,7 @@ import {library, workspace} from "./views.js";
 const main = document.getElementById("workspace");
 const status = document.getElementById("status");
 const error = document.getElementById("error");
+const saved = location.protocol === "https:" ? "Saved on server" : "Saved on device";
 const state = {targets: [], target: null, selection: null, draft: null, libraryIndex: 0, modePicker: false};
 let busy = false;
 let pendingNote = null;
@@ -38,6 +39,7 @@ async function request(message) {
   const response = await fetch("/api", {
     method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(message),
   });
+  if (response.status === 401) throw new Error("Sign in again to access this study library.");
   const data = await response.json();
   if (!response.ok) throw new Error(data.error ?? "The study request failed.");
   return data;
@@ -92,7 +94,7 @@ function libraryPage() {
     const url = new URL(location.href);
     url.searchParams.delete("target");
     history.replaceState(null, "", url);
-    notice("Local library");
+    notice("Study library");
     draw(hadTarget ? `target-${state.libraryIndex}` : undefined);
   });
 }
@@ -102,7 +104,7 @@ function open(name) {
   return run(async () => {
     notice("Opening target…");
     setTarget(await request({kind: "open", name}));
-    notice("Saved on device");
+    notice(saved);
     draw("row");
     window.scrollTo(0, 0);
   });
@@ -123,7 +125,7 @@ function change(action, options = {}) {
     const sameMode = previousMode === target.phase;
     setTarget(target, nextSelection(target, {sameMode, oldSelection}, options));
     if (options.editor) state.draft = null;
-    notice("Saved on device");
+    notice(saved);
     draw(options.focus ?? (options.editor || options.position != null ? "row" : undefined));
   });
 }
@@ -226,7 +228,7 @@ function save() {
     notice("Saving…");
     setTarget(await request({kind: "create", title: draft.title, source: draft.text}));
     state.draft = null;
-    notice("Saved on device");
+    notice(saved);
     draw("add");
   });
 }
@@ -235,7 +237,7 @@ function cancel() {
   if (busy || !state.draft) return;
   const source = state.draft.action.type === "source";
   state.draft = null;
-  notice(state.target ? "Saved on device" : "Local library");
+  notice(state.target ? saved : "Study library");
   draw(source ? "source" : state.selection ? "row" : state.target ? "add" : "new");
 }
 
@@ -281,7 +283,7 @@ async function persistNote(note) {
   try {
     state.target = await changeRequest(note);
     if (pendingNote === note) pendingNote = null;
-    notice(pendingNote ? "Notes not yet saved" : "Saved on device");
+    notice(pendingNote ? "Notes not yet saved" : saved);
     return true;
   } catch (problem) {
     notice("Notes not saved", problem.message);

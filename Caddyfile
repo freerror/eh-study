@@ -1,0 +1,26 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+	# Browsers omit SNI for IP addresses. Docker's internal IP is not the certificate name.
+	default_sni {$EH_STUDY_LAN_IP}
+}
+
+https://{$EH_STUDY_LAN_IP}:8443 {
+	tls internal
+
+	@outside not remote_ip 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+	# A route keeps the network check ahead of password verification.
+	route {
+		respond @outside 403
+
+		basic_auth argon2id {
+			study {$EH_STUDY_PASSWORD_HASH}
+		}
+
+		# Preserve Host and Origin for Bun's same-origin checks, not the credentials.
+		reverse_proxy 127.0.0.1:4317 {
+			header_up -Authorization
+		}
+	}
+}

@@ -1,0 +1,21 @@
+# Opt-in override: docker compose --env-file .env.lan -f compose.yaml -f compose.lan.yaml up --build
+services:
+  web:
+    # Bun's loopback is private to this pair of containers, not the host.
+    network_mode: service:lan
+    environment:
+      EH_STUDY_WEB_PORT: "4317"
+      EH_STUDY_PUBLIC_ORIGIN: https://${EH_STUDY_LAN_IP:?Set the server's private IPv4 address}:8443
+  lan:
+    image: caddy:2.11-alpine
+    ports:
+      - "${EH_STUDY_LAN_IP:?Set the server's private IPv4 address}:8443:8443"
+    environment:
+      EH_STUDY_LAN_IP: ${EH_STUDY_LAN_IP}
+      EH_STUDY_PASSWORD_HASH: ${EH_STUDY_PASSWORD_HASH:?Set an Argon2id password hash}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - lan-tls:/data
+
+volumes:
+  lan-tls:

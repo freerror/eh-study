@@ -20,11 +20,34 @@ Notes persist in the Git-ignored `./data/` folder. To use a different host folde
 bun run web
 ```
 
-Open the printed address (default: `http://127.0.0.1:4317`) and choose **New target**. The browser app listens only on this computer; it does not use an account or cloud storage. Set `EH_STUDY_WEB_PORT` if the default port is taken.
+Open the printed address (default: `http://127.0.0.1:4317`) and choose **New target**. By default the browser app listens only on this computer, without a password. For other devices, use [home network access](#home-network-access). Set `EH_STUDY_WEB_PORT` if the default port is taken.
 
 When creating a target, add optional **Source notes** such as an author, URL, or page range. Use plain text or Markdown. Expand **Source notes** beneath the target title in any mode to read or edit them. They are not questions or answers and do not affect review scores.
 
 Click **Survey**, **Read**, **Recite**, or **Review** to change modes. The toolbar shows shortcuts for inline question and bullet editing. In Review, press `1`–`5` to rate your recall, then choose **Finish session** to move on to a fresh recall session. Use `↑` / `↓` or `j` / `k` to select an item, `←` / `→` or `h` / `l` to change modes, `m` then `1`–`4` to jump to a mode, and `Esc` to cancel a draft or return to the library. Review notes autosave as you type. `Tab` moves between browser controls.
+
+### Home network access
+
+Use the optional Docker Compose override on a trusted home server. It puts Bun on a private container loopback and publishes **only HTTPS on port 8443** through Caddy. The password protects the whole site, including the API. There is one shared library, not separate accounts. Do not forward this port to the internet.
+
+1. Stop the default Compose service if running (`docker compose down`). Generate a hash interactively with `docker run --rm -it caddy:2.11-alpine caddy hash-password --algorithm argon2id`. Use a long, unique password.
+2. Create `.env.lan` in the project folder (ignored by Git). Use the server’s private IPv4 address and paste the entire hash inside **single quotes** so Compose preserves the dollar signs. Do not put the password itself in this file.
+
+   ```dotenv
+   EH_STUDY_LAN_IP=192.168.1.23
+   EH_STUDY_PASSWORD_HASH='paste the Argon2id hash here'
+   ```
+
+3. Start the server and copy out the public certificate of its local certificate authority. If the certificate is not ready on the first start, wait a few seconds and retry the `cp` command.
+
+   ```sh
+   docker compose --env-file .env.lan -f compose.yaml -f compose.lan.yaml up --build -d
+   docker compose --env-file .env.lan -f compose.yaml -f compose.lan.yaml cp lan:/data/caddy/pki/authorities/local/root.crt ~/eh-study-root.crt
+   ```
+
+4. Transfer **only** `eh-study-root.crt` to each client over a trusted channel and trust it for websites. Keep the server’s `lan-tls` volume private: it holds the CA signing key. Open `https://192.168.1.23:8443` (substitute your IP), verify there is no certificate warning, and sign in as `study` with your password. Browsers remember HTTP Basic credentials; on a shared device use a private window and close all private windows when done.
+
+To change the password, generate a new hash, update `.env.lan`, and repeat the start command. Stop with `docker compose --env-file .env.lan -f compose.yaml -f compose.lan.yaml down` (omit `-v` to keep the CA). Notes stay in the same server-side data folder as the default Compose setup.
 
 ## Terminal
 
