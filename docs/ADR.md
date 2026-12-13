@@ -42,6 +42,6 @@
 ## Plain-text storage
 
 - *Decided*: The app saves study data as plain text, debounces automatic saves, and keeps writes off the UI update path.
-- *Decided*: The app gives each target its own directory with an independent creation timestamp and a short, human-readable slug, for example `20261130T1622_RadSecProxy_design_we_use`.
-- *Decided*: The app stores all questions and entry answers in one Markdown file. The filename uses its first-save timestamp and the target slug, for example `20261130T1625_Questions_Entry_RadSecProxy_design_we_use.md`.
-- *Decided*: The app stores each recite session in its own Markdown file. The filename uses its first-save timestamp and the target slug, for example `20261130T1722_Questions_Recite_RadSecProxy_design_we_use.md`. The app keeps earlier sessions when the learner starts a new one.
+- *Decided*: The app gives each target its own directory with an independent creation timestamp and a short, human-readable slug, for example `20261130T1622_How_plants_make_food`.
+- *Decided*: The app stores all questions and entry answers in one Markdown file. The filename uses its first-save timestamp and the target slug, for example `20261130T1625_Questions_Entry_How_plants_make_food.md`.
+- *Decided*: The app stores each recite session in its own Markdown file. The filename uses its first-save timestamp and the target slug, for example `20261130T1722_Questions_Recite_How_plants_make_food.md`. The app keeps earlier sessions when the learner starts a new one.

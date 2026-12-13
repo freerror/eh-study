@@ -37,17 +37,17 @@ fn basename(stored: &StoredTarget) -> &str {
 fn independent_creation_and_first_save_names_stay_stable_after_reopen() {
     let temp = tempfile::tempdir().unwrap();
     let store = MarkdownStore::new(temp.path());
-    let mut target = StudyTarget::new("RadSecProxy design we use").unwrap();
+    let mut target = StudyTarget::new("How plants make food").unwrap();
     let mut stored = store.new_at(&target, minute(16, 22));
     assert_eq!(stored.directory(), None);
     assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
 
     stored.save_at(&target, minute(16, 25)).unwrap();
-    assert_eq!(basename(&stored), "20261130T1622_RadSecProxy_design_we_use");
+    assert_eq!(basename(&stored), "20261130T1622_How_plants_make_food");
     let entry = stored
         .directory()
         .unwrap()
-        .join("20261130T1625_Questions_Entry_RadSecProxy_design_we_use.md");
+        .join("20261130T1625_Questions_Entry_How_plants_make_food.md");
     assert!(entry.is_file());
 
     let (mut reopened, loaded) = store.open_target(basename(&stored)).unwrap();
