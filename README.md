@@ -23,7 +23,9 @@ Study any "target" such as a book, video or lecture using a hybrid technique fro
 
 Keep the server on your trusted home network. Don’t forward port 21310 to the internet.
 
-**After setup**, run `docker compose down` to stop the app and `docker compose up -d` to start it again. Compose reads the saved settings from `.env`. You only need to rerun `./scripts/first_run.sh` to change the password or update the server’s LAN IP. Avoid `docker compose down -v` because it deletes the local certificate authority.
+**After setup**, run `docker compose down` to stop the app and `docker compose up -d` to start it again. Compose reads the saved settings from `.env`. Avoid `docker compose down -v` because it deletes the local certificate authority.
+
+**Change the password:** Rerun `./scripts/first_run.sh` and enter a new password. This also refreshes the server’s LAN IP.
 
 ### Without Docker
 
